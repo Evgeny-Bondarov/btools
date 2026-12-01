@@ -564,12 +564,110 @@
     return fallback;
   }
 
+  /* ================================================================== *
+   * 6. Cyclic Animation Duration Calculator ("Original Speed" 1:1)
+   * ================================================================== */
+
+  /**
+   * Computes exact video duration, total frames, and speed telemetry from live settings.
+   */
+  function computeVideoPlan(opts) {
+    const fps = Math.max(1, Number(opts.fps) || 60);
+    const mode = opts.mode || "auto_original";
+    const manualSec = Math.max(0.2, Math.min(300, Number(opts.manualSeconds) || 8));
+
+    if (opts.kind === "ring") {
+      const degPerSec = Math.abs(Number(opts.rotationSpeed) || 0) * 0.45;
+      const vDegPerSec = opts.verticalSpin ? Math.abs(Number(opts.verticalSpeed) || 0) * 0.45 : 0;
+      const effectiveDegPerSec = degPerSec > 0.01 ? degPerSec : vDegPerSec;
+      const slideCount = Math.max(1, Number(opts.slideCount) || 8);
+
+      const fullCycleSec = effectiveDegPerSec > 0.01 ? 360 / effectiveDegPerSec : 8.0;
+      const stepCycleSec = effectiveDegPerSec > 0.01 ? (360 / slideCount) / effectiveDegPerSec : 2.0;
+
+      let durationSeconds = fullCycleSec;
+      let targetAngleDeg = 360;
+      let isSeamlessCycle = true;
+      let speedLabel = "1:1 как в оригинале";
+
+      if (mode === "auto_step") {
+        durationSeconds = stepCycleSec;
+        targetAngleDeg = 360 / slideCount;
+      } else if (mode === "manual_original") {
+        durationSeconds = manualSec;
+        targetAngleDeg = effectiveDegPerSec * manualSec;
+        isSeamlessCycle = false;
+      } else if (mode === "manual_fit_cycle") {
+        durationSeconds = manualSec;
+        targetAngleDeg = 360;
+        if (effectiveDegPerSec > 0.01) {
+          const factor = (fullCycleSec / manualSec).toFixed(2);
+          speedLabel = `${factor}× от оригинала`;
+        }
+      }
+
+      const totalFrames = Math.max(2, Math.round(durationSeconds * fps));
+      const actualSec = totalFrames / fps;
+      const speedText = effectiveDegPerSec > 0.01 ? `${effectiveDegPerSec.toFixed(1)}°/с` : "статично (только шейдер)";
+
+      return {
+        durationSeconds: actualSec,
+        totalFrames,
+        totalAngleRad: (targetAngleDeg * Math.PI) / 180,
+        isSeamlessCycle,
+        summaryText: `${actualSec.toFixed(2)} сек (${totalFrames} кадр.) • ${speedLabel} (${speedText})`
+      };
+    }
+
+    // kind === "strip" (Slider Pixel Studio)
+    const pxPerSec = Math.abs(Number(opts.scrollSpeed) || 0);
+    const pitch = Math.max(10, Number(opts.pitch) || 750);
+    const stripSpan = Math.max(pitch, Number(opts.stripSpan) || 4500);
+
+    const fullCycleSec = pxPerSec > 0.5 ? stripSpan / pxPerSec : 8.0;
+    const stepCycleSec = pxPerSec > 0.5 ? pitch / pxPerSec : 2.0;
+
+    let durationSeconds = fullCycleSec;
+    let totalDistancePx = pxPerSec > 0.5 ? stripSpan : 0;
+    let isSeamlessCycle = true;
+    let speedLabel = "1:1 как в оригинале";
+
+    if (mode === "auto_step") {
+      durationSeconds = stepCycleSec;
+      totalDistancePx = pxPerSec > 0.5 ? pitch : 0;
+    } else if (mode === "manual_original") {
+      durationSeconds = manualSec;
+      totalDistancePx = pxPerSec * manualSec;
+      isSeamlessCycle = false;
+    } else if (mode === "manual_fit_cycle") {
+      durationSeconds = manualSec;
+      totalDistancePx = pxPerSec > 0.5 ? stripSpan : 0;
+      if (pxPerSec > 0.5) {
+        const factor = (fullCycleSec / manualSec).toFixed(2);
+        speedLabel = `${factor}× от оригинала`;
+      }
+    }
+
+    const totalFrames = Math.max(2, Math.round(durationSeconds * fps));
+    const actualSec = totalFrames / fps;
+    const speedText = pxPerSec > 0.5 ? `${Math.round(pxPerSec)} px/с` : "пауза (только шейдер)";
+
+    return {
+      durationSeconds: actualSec,
+      totalFrames,
+      totalDistancePx,
+      isSeamlessCycle,
+      summaryText: `${actualSec.toFixed(2)} сек (${totalFrames} кадр.) • ${speedLabel} (${speedText})`
+    };
+  }
+
   global.BToolsExport = {
     buildQuickTimeMov,
     pickVideoMimeType,
     createDimensionController,
     runVideoExport,
     triggerDownload,
-    normalizeHex
+    normalizeHex,
+    computeVideoPlan
   };
 })(window);

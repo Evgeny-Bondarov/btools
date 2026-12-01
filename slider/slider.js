@@ -2399,6 +2399,49 @@ export default function MockupSlider({
     const webmBgSelect = document.getElementById("webmBgSelect");
     const videoFormatHint = document.getElementById("videoFormatHint");
     const btnStartWebmText = document.getElementById("btnStartWebmText");
+    const videoDurationMode = document.getElementById("videoDurationMode");
+    const videoDurationInput = document.getElementById("videoDurationInput");
+    const videoDurationTelemetry = document.getElementById("videoDurationTelemetry");
+
+    let chosenFps = 30;
+
+    function getStripVideoPlan() {
+      const mode = videoDurationMode?.value || "auto_original";
+      const manualSeconds = Number(videoDurationInput?.value || 8);
+      return BToolsExport.computeVideoPlan({
+        kind: "strip",
+        mode,
+        manualSeconds,
+        fps: chosenFps,
+        scrollSpeed: CONFIG.scrollSpeed,
+        pitch,
+        stripSpan
+      });
+    }
+
+    function syncDurationPlanUI() {
+      const mode = videoDurationMode?.value || "auto_original";
+      const isAuto = mode === "auto_original" || mode === "auto_step";
+      const plan = getStripVideoPlan();
+
+      if (videoDurationInput) {
+        videoDurationInput.readOnly = isAuto;
+        if (isAuto) {
+          videoDurationInput.value = plan.durationSeconds.toFixed(2);
+        }
+      }
+      if (videoDurationTelemetry) {
+        videoDurationTelemetry.textContent = plan.summaryText;
+      }
+    }
+
+    videoDurationMode?.addEventListener("change", syncDurationPlanUI);
+    videoDurationInput?.addEventListener("input", () => {
+      if (videoDurationMode && (videoDurationMode.value === "auto_original" || videoDurationMode.value === "auto_step")) {
+        videoDurationMode.value = "manual_original";
+      }
+      syncDurationPlanUI();
+    });
 
     if (!btnFigmaExport || !figmaDropdownMenu) return;
 
@@ -2513,6 +2556,7 @@ export default function MockupSlider({
         videoDimsInitialized = true;
       }
       syncVideoFormatUI();
+      syncDurationPlanUI();
       webmModal.classList.remove("hidden");
     });
 
@@ -2523,22 +2567,22 @@ export default function MockupSlider({
       if (e.target === webmModal) webmModal.classList.add("hidden");
     });
 
-    let chosenFps = 30;
     groupWebmFps.querySelectorAll(".btn-toggle").forEach(btn => {
       btn.addEventListener("click", () => {
         groupWebmFps.querySelectorAll(".btn-toggle").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         chosenFps = parseInt(btn.dataset.fps, 10);
+        syncDurationPlanUI();
       });
     });
 
     btnStartWebmRender.addEventListener("click", () => {
       const format = videoFormatSelect?.value || "webm";
       const bgMode = format === "mp4" ? "studio" : (webmBgSelect?.value || "transparent");
-      const loopType = document.getElementById("selectWebmLoopType").value;
+      const plan = getStripVideoPlan();
       const bitrate = parseInt(document.getElementById("selectWebmBitrate").value, 10);
       const { width, height } = videoDimCtrl.getDimensions();
-      startVideoExport({ format, bgMode, loopType, fps: chosenFps, bitrate, width, height });
+      startVideoExport({ format, bgMode, plan, fps: chosenFps, bitrate, width, height });
     });
   }
 
@@ -2562,21 +2606,8 @@ export default function MockupSlider({
     exportPNGCustom(w, h, withBg);
   }
 
-  async function startVideoExport({ format = "webm", bgMode = "transparent", loopType, fps = 30, bitrate = 25000000, width, height }) {
+  async function startVideoExport({ format = "webm", bgMode = "transparent", plan, fps = 30, bitrate = 25000000, width, height }) {
     if (isRecordingWebm || !renderer) return;
-
-    const speed = Math.max(20, Math.abs(CONFIG.scrollSpeed));
-    let durationSeconds = 4.0;
-    if (loopType === "one_card") {
-      durationSeconds = Math.max(1.5, pitch / speed);
-    } else if (loopType === "full_cycle") {
-      durationSeconds = Math.max(3.0, stripSpan / speed);
-    } else if (loopType === "fixed_5s") {
-      durationSeconds = 5.0;
-    } else if (loopType === "fixed_10s") {
-      durationSeconds = 10.0;
-    }
-    durationSeconds = Math.min(30, durationSeconds);
 
     const progressWrap = document.getElementById("webmProgressWrap");
     const progressBar = document.getElementById("webmProgressBar");
@@ -2602,7 +2633,8 @@ export default function MockupSlider({
 
     const withBg = bgMode === "studio";
     const exportState = applyExportViewport(width, height, withBg);
-    const totalFrames = Math.round(durationSeconds * fps);
+    const totalFrames = plan.totalFrames;
+    const startOffset = offset;
     const startUtime = shared.uTime.value;
     const half = stripSpan / 2;
 
@@ -2634,12 +2666,12 @@ export default function MockupSlider({
       hasAlpha: !withBg,
       bitrate: Math.max(16_000_000, bitrate),
       canvas: renderer.domElement,
-      filenameBase: `slider-studio-${width}x${height}-${Math.round(durationSeconds)}s-${fps}fps${withBg ? "-studio-bg" : "-alpha"}`,
+      filenameBase: `slider-studio-${width}x${height}-${plan.durationSeconds.toFixed(1)}s-${fps}fps${withBg ? "-studio-bg" : "-alpha"}`,
       isCancelled: () => isCancelled,
       renderFrame: (frameIdx) => {
-        const stepTime = startUtime + (frameIdx / fps);
-        offset += motion.velocity * (1 / fps);
-        shared.uTime.value = stepTime;
+        const progress = frameIdx / totalFrames;
+        offset = startOffset + progress * plan.totalDistancePx * CONFIG.direction;
+        shared.uTime.value = startUtime + (frameIdx / fps);
 
         for (let i = 0; i < cards.length; i++) {
           const card = cards[i];
@@ -2661,7 +2693,7 @@ export default function MockupSlider({
         if (res.cancelled) {
           showToast("Рендеринг отменён");
         } else {
-          showToast(`🎬 ${format.toUpperCase()} (${width}×${height}, ${fps} FPS) готов!`);
+          showToast(`🎬 ${format.toUpperCase()} (${plan.durationSeconds.toFixed(1)}с, ${fps} FPS) готов!`);
         }
       }
     });

@@ -277,3 +277,59 @@
   color: #38bdf8;
   line-height: 1.4;
 }
+
+/* Auto / Original Duration Control */
+.duration-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.duration-mode-row.w-64 {
+  width: 320px;
+  max-width: 100%;
+}
+
+.duration-mode-row .form-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.duration-sec-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(6, 9, 16, 0.85);
+  flex-shrink: 0;
+}
+
+.duration-sec-input {
+  width: 58px;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.duration-sec-input:focus {
+  outline: none;
+}
+
+.duration-sec-input[readonly] {
+  color: #38bdf8;
+  cursor: default;
+}
+
+.duration-telemetry {
+  margin-top: 6px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  color: #10b981;
+}

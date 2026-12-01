@@ -2401,12 +2401,57 @@
     pngModal?.classList.add("hidden");
   });
 
-  // Video Render Modal (WebM / MP4 / MOV)
+  // Video Render Modal (WebM / MP4 / MOV) + Auto Original Duration
   const webmModal = document.getElementById("webmModal");
   const videoFormatSelect = document.getElementById("videoFormatSelect");
   const webmBgSelect = document.getElementById("webmBgSelect");
   const videoFormatHint = document.getElementById("videoFormatHint");
   const btnStartWebmText = document.getElementById("btnStartWebmText");
+  const videoDurationMode = document.getElementById("videoDurationMode");
+  const videoDurationInput = document.getElementById("videoDurationInput");
+  const videoDurationTelemetry = document.getElementById("videoDurationTelemetry");
+  const webmFpsSelect = document.getElementById("webmFpsSelect");
+
+  function getRingVideoPlan() {
+    const mode = videoDurationMode?.value || "auto_original";
+    const fps = Number(webmFpsSelect?.value || 60);
+    const manualSeconds = Number(videoDurationInput?.value || 8);
+    return BToolsExport.computeVideoPlan({
+      kind: "ring",
+      mode,
+      manualSeconds,
+      fps,
+      rotationSpeed: CONFIG.rotationSpeed,
+      slideCount: CONFIG.slideCount,
+      verticalSpin: CONFIG.verticalSpin,
+      verticalSpeed: CONFIG.verticalSpeed
+    });
+  }
+
+  function syncDurationPlanUI() {
+    const mode = videoDurationMode?.value || "auto_original";
+    const isAuto = mode === "auto_original" || mode === "auto_step";
+    const plan = getRingVideoPlan();
+
+    if (videoDurationInput) {
+      videoDurationInput.readOnly = isAuto;
+      if (isAuto) {
+        videoDurationInput.value = plan.durationSeconds.toFixed(2);
+      }
+    }
+    if (videoDurationTelemetry) {
+      videoDurationTelemetry.textContent = plan.summaryText;
+    }
+  }
+
+  videoDurationMode?.addEventListener("change", syncDurationPlanUI);
+  webmFpsSelect?.addEventListener("change", syncDurationPlanUI);
+  videoDurationInput?.addEventListener("input", () => {
+    if (videoDurationMode && (videoDurationMode.value === "auto_original" || videoDurationMode.value === "auto_step")) {
+      videoDurationMode.value = "manual_original";
+    }
+    syncDurationPlanUI();
+  });
 
   const videoDimCtrl = BToolsExport.createDimensionController({
     widthInput: document.getElementById("videoWidthInput"),
@@ -2447,6 +2492,7 @@
 
   videoFormatSelect?.addEventListener("change", syncVideoFormatUI);
   syncVideoFormatUI();
+  syncDurationPlanUI();
 
   document.getElementById("btnOpenWebmModal").addEventListener("click", () => {
     if (!videoDimsInitialized) {
@@ -2454,6 +2500,7 @@
       videoDimsInitialized = true;
     }
     syncVideoFormatUI();
+    syncDurationPlanUI();
     webmModal.classList.remove("hidden");
   });
   document.getElementById("btnCloseWebmModal").addEventListener("click", () => webmModal.classList.add("hidden"));
@@ -2461,8 +2508,8 @@
 
   document.getElementById("btnStartWebmRender").addEventListener("click", async () => {
     const format = videoFormatSelect?.value || "webm";
-    const duration = Number(document.getElementById("webmDurationSelect").value);
-    const fps = Number(document.getElementById("webmFpsSelect").value);
+    const fps = Number(webmFpsSelect?.value || 60);
+    const plan = getRingVideoPlan();
     const bgMode = format === "mp4" ? "studio" : (webmBgSelect?.value || "transparent");
     const withBg = bgMode === "studio";
     const { width, height } = videoDimCtrl.getDimensions();
@@ -2487,8 +2534,9 @@
     isRenderingVideo = true;
 
     const exportState = applyExportViewportState(width, height, withBg);
-    const totalFrames = Math.round(duration * fps);
+    const totalFrames = plan.totalFrames;
     const startRotY = ringGroup.rotation.y;
+    const startTiltX = tiltGroup.rotation.x;
     const startUtime = sharedUniforms.uTime.value;
     const tempZVec = new THREE.Vector3();
 
@@ -2507,11 +2555,15 @@
       hasAlpha: !withBg,
       bitrate: 25_000_000,
       canvas: renderer.domElement,
-      filenameBase: `ring-slider-360-${width}x${height}-${duration}s-${fps}fps${withBg ? "-studio-bg" : "-alpha"}`,
+      filenameBase: `ring-slider-${width}x${height}-${plan.durationSeconds.toFixed(1)}s-${fps}fps${withBg ? "-studio-bg" : "-alpha"}`,
       isCancelled: () => isCancelled,
       renderFrame: (frame) => {
         const progress = frame / totalFrames;
-        ringGroup.rotation.y = startRotY + progress * Math.PI * 2 * CONFIG.direction;
+        ringGroup.rotation.y = startRotY + progress * plan.totalAngleRad * CONFIG.direction;
+        if (CONFIG.verticalSpin && Math.abs(CONFIG.verticalSpeed) > 0.01) {
+          const vRadPerSec = THREE.MathUtils.degToRad(CONFIG.verticalSpeed * 0.45);
+          tiltGroup.rotation.x = startTiltX + (frame / fps) * vRadPerSec;
+        }
         sharedUniforms.uTime.value = startUtime + (frame / fps);
 
         for (let i = 0; i < slideMeshes.length; i++) {
@@ -2529,6 +2581,7 @@
         progressPct.textContent = `${pct}%`;
       },
       onError: (err) => {
+        tiltGroup.rotation.x = startTiltX;
         restoreExportViewportState(exportState);
         isRenderingVideo = false;
         btnStart.disabled = false;
@@ -2537,6 +2590,7 @@
         showToast(err.message || "Ошибка экспорта видео");
       },
       onDone: (res) => {
+        if (res.cancelled) tiltGroup.rotation.x = startTiltX;
         restoreExportViewportState(exportState);
         isRenderingVideo = false;
         btnStart.disabled = false;
@@ -2547,7 +2601,7 @@
         if (res.cancelled) {
           showToast("Рендеринг отменён");
         } else {
-          showToast(`🎬 ${format.toUpperCase()} (${width}×${height}, ${fps} FPS) готов!`);
+          showToast(`🎬 ${format.toUpperCase()} (${plan.durationSeconds.toFixed(1)}с, ${fps} FPS) готов!`);
         }
       }
     });
