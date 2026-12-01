@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ring Slider — 3D Мокап Кольцо с Радиальной Пикселизацией</title>
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="../shared/export-ui.css" />
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -115,11 +116,15 @@
               <span>🖼️ PNG с фоном студии (2x)</span>
               <span class="dropdown-item-meta">С фоном</span>
             </button>
+            <button id="btnOpenPngModal" class="dropdown-item">
+              <span>📐 PNG с точным размером...</span>
+              <span class="dropdown-item-meta">W × H</span>
+            </button>
             <div class="dropdown-divider"></div>
-            <div class="dropdown-group-label">360° Видеозапись</div>
+            <div class="dropdown-group-label">Видеозапись (WebM / MP4 / MOV)</div>
             <button id="btnOpenWebmModal" class="dropdown-item">
-              <span>🎬 Срендерить WebM видео...</span>
-              <span class="dropdown-item-meta">Альфа-канал</span>
+              <span>🎬 Срендерить видео...</span>
+              <span class="dropdown-item-meta">WebM/MP4/MOV</span>
             </button>
           </div>
         </div>
@@ -463,6 +468,28 @@
             </div>
           </div>
 
+          <!-- Section 1b: Studio Background Color -->
+          <div class="sidebar-section">
+            <div class="section-header">
+              <span class="section-title">Цвет фона студии</span>
+            </div>
+            <div class="bg-color-controls">
+              <div class="bg-picker-row">
+                <input type="color" id="inputBgColor" class="bg-native-picker" value="#090b10" title="Выбрать цвет фона студии" />
+                <input type="text" id="inputBgHex" class="bg-hex-input" value="#090b10" maxlength="7" placeholder="#090b10" />
+                <button type="button" id="btnResetBgColor" class="bg-reset-btn" title="Сбросить фон студии">Сброс</button>
+              </div>
+              <div class="bg-swatches-row" id="bgSwatchesRow">
+                <button type="button" class="bg-swatch-btn active" data-color="#090b10" style="background:#090b10;" title="Тёмная студия (#090b10)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#000000" style="background:#000000;" title="Чёрный (#000000)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#ffffff" style="background:#ffffff;" title="Белый (#ffffff)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#111827" style="background:#111827;" title="Графит (#111827)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#1e1b4b" style="background:#1e1b4b;" title="Индиго (#1e1b4b)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#064e3b" style="background:#064e3b;" title="Изумруд (#064e3b)"></button>
+              </div>
+            </div>
+          </div>
+
           <!-- Section 2: Ring Geometry Controls -->
           <div class="sidebar-section">
             <div class="section-header">
@@ -770,20 +797,71 @@
   <!-- Hidden File Input for Image Uploading -->
   <input type="file" id="globalFileInput" accept="image/*" class="hidden" />
 
-  <!-- Modal: WebM Video Render -->
+  <!-- Modal: Video Render (WebM / MP4 / MOV) -->
   <div class="modal-backdrop hidden" id="webmModal">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 class="modal-title">Рендеринг бесшовного 360° WebM видео</h3>
+        <h3 class="modal-title">Рендеринг бесшовного 360° видео</h3>
         <button id="btnCloseWebmModal" class="btn-icon modal-close-btn">&times;</button>
       </div>
 
       <div class="modal-body">
         <div class="modal-info-box">
-          Рендеринг записывает точный полный цикл вращения 3D-кольца (360° вокруг оси) с сохранением альфа-канала (прозрачный фон для Figma).
+          Детерминированный покадровый рендеринг 360° без микро-рывков. Доступны WebM (VP9), MPEG-4 (H.264) и QuickTime MOV.
         </div>
 
         <div class="modal-form-grid">
+          <div class="form-group">
+            <label class="form-label">Формат видео:</label>
+            <select id="videoFormatSelect" class="form-select">
+              <option value="webm" selected>WebM (VP9 — Альфа или Фон)</option>
+              <option value="mp4">MPEG-4 / MP4 (H.264 — с фоном)</option>
+              <option value="mov">MOV (QuickTime — Альфа или Фон)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Фон видео:</label>
+            <div class="modal-bg-row">
+              <select id="webmBgSelect" class="form-select">
+                <option value="transparent" selected>Прозрачный (Альфа-канал RGBA)</option>
+                <option value="studio">Цвет фона студии (#090b10)</option>
+              </select>
+              <label class="modal-color-pill" title="Изменить цвет фона студии">
+                <input type="color" id="videoStudioColorPicker" value="#090b10" />
+                <span id="videoStudioColorHex">#090b10</span>
+              </label>
+            </div>
+            <div class="export-format-hint hidden" id="videoFormatHint"></div>
+          </div>
+
+          <div class="export-dims-block">
+            <div class="export-dims-header">
+              <span class="export-dims-title">Размер видео (px):</span>
+              <span class="dim-ratio-badge" id="videoRatioBadge">Пропорция зафиксирована</span>
+            </div>
+            <div class="export-dims-inputs">
+              <div class="dim-field">
+                <span class="dim-axis-label">W</span>
+                <input type="number" id="videoWidthInput" class="dim-number-input" min="64" max="7680" step="2" value="1280" />
+                <span class="dim-unit">px</span>
+              </div>
+              <button type="button" id="btnVideoAspectLock" class="dim-lock-btn active" title="Соотношение сторон заблокировано">
+                <span class="lock-state-icon">🔒</span>
+              </button>
+              <div class="dim-field">
+                <span class="dim-axis-label">H</span>
+                <input type="number" id="videoHeightInput" class="dim-number-input" min="64" max="4320" step="2" value="720" />
+                <span class="dim-unit">px</span>
+              </div>
+            </div>
+            <div class="dim-presets-row" id="videoDimPresets">
+              <button type="button" class="dim-chip-btn" data-scale="1">1× Канвас</button>
+              <button type="button" class="dim-chip-btn" data-width="1280">1280px</button>
+              <button type="button" class="dim-chip-btn" data-width="1920">1920px</button>
+            </div>
+          </div>
+
           <div class="form-group">
             <label class="form-label">Длительность петли (секунды):</label>
             <select id="webmDurationSelect" class="form-select">
@@ -798,14 +876,6 @@
             <select id="webmFpsSelect" class="form-select">
               <option value="30">30 FPS (быстрее)</option>
               <option value="60" selected>60 FPS (кристально плавно)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Фон видео:</label>
-            <select id="webmBgSelect" class="form-select">
-              <option value="transparent" selected>Прозрачный (Альфа-канал для Figma)</option>
-              <option value="dark">Тёмная студия (#060911)</option>
             </select>
           </div>
         </div>
@@ -829,6 +899,68 @@
             <polygon points="5 3 19 12 5 21 5 3"></polygon>
           </svg>
           <span id="btnStartWebmText">Начать рендеринг WebM</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: PNG Custom Size Export -->
+  <div class="modal-backdrop hidden" id="pngModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Экспорт PNG изображения</h3>
+        <button id="btnClosePngModal" class="btn-icon modal-close-btn">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-form-grid">
+          <div class="export-dims-block">
+            <div class="export-dims-header">
+              <span class="export-dims-title">Размер PNG (px):</span>
+              <span class="dim-ratio-badge" id="pngRatioBadge">Пропорция зафиксирована</span>
+            </div>
+            <div class="export-dims-inputs">
+              <div class="dim-field">
+                <span class="dim-axis-label">W</span>
+                <input type="number" id="pngWidthInput" class="dim-number-input" min="32" max="7680" step="1" value="1280" />
+                <span class="dim-unit">px</span>
+              </div>
+              <button type="button" id="btnPngAspectLock" class="dim-lock-btn active" title="Соотношение сторон заблокировано">
+                <span class="lock-state-icon">🔒</span>
+              </button>
+              <div class="dim-field">
+                <span class="dim-axis-label">H</span>
+                <input type="number" id="pngHeightInput" class="dim-number-input" min="32" max="4320" step="1" value="720" />
+                <span class="dim-unit">px</span>
+              </div>
+            </div>
+            <div class="dim-presets-row" id="pngDimPresets">
+              <button type="button" class="dim-chip-btn" data-scale="1">1× Канвас</button>
+              <button type="button" class="dim-chip-btn" data-scale="2">2× Retina</button>
+              <button type="button" class="dim-chip-btn" data-width="1920">1920px</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Фон изображения:</label>
+            <div class="modal-bg-row">
+              <select id="pngBgSelect" class="form-select">
+                <option value="transparent" selected>Прозрачный (Альфа-канал)</option>
+                <option value="studio">Цвет фона студии (#090b10)</option>
+              </select>
+              <label class="modal-color-pill" title="Изменить цвет фона студии">
+                <input type="color" id="pngStudioColorPicker" value="#090b10" />
+                <span id="pngStudioColorHex">#090b10</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer-actions">
+        <button id="btnCancelPng" class="btn btn-secondary btn-sm">Отмена</button>
+        <button id="btnStartPngExport" class="btn btn-primary">
+          <span>Скачать PNG</span>
         </button>
       </div>
     </div>
@@ -899,6 +1031,8 @@
   <!-- External libraries: Three.js and GSAP -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <!-- Shared Export & QuickTime MOV Muxer -->
+  <script src="../shared/export-utils.js"></script>
   <!-- Main Ring Slider Script -->
   <script src="./ring-slider.js"></script>
 </body>

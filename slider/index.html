@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mockup Slider Studio — Unwoven 16:9</title>
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="../shared/export-ui.css" />
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,20 +83,28 @@
           </button>
           <div class="dropdown-menu hidden" id="figmaDropdownMenu">
             <div class="dropdown-header">Экспорт для примерки в Figma</div>
-            <div class="dropdown-group-label">PNG без фона (Статика)</div>
+            <div class="dropdown-group-label">PNG (Статика)</div>
             <button id="btnExportPng1x" class="dropdown-item">
               <span>📸 Скачать PNG (1x)</span>
-              <span class="dropdown-item-meta">Стандарт</span>
+              <span class="dropdown-item-meta">Прозрачный</span>
             </button>
             <button id="btnExportPng2x" class="dropdown-item">
               <span>📸 Скачать PNG (2x Retina)</span>
-              <span class="dropdown-item-meta">Высокое качество</span>
+              <span class="dropdown-item-meta">Прозрачный</span>
+            </button>
+            <button id="btnExportPngBg" class="dropdown-item">
+              <span>🖼️ PNG с фоном студии (2x)</span>
+              <span class="dropdown-item-meta">С фоном</span>
+            </button>
+            <button id="btnOpenPngModal" class="dropdown-item">
+              <span>📐 PNG с точным размером...</span>
+              <span class="dropdown-item-meta">W × H</span>
             </button>
             <div class="dropdown-divider"></div>
-            <div class="dropdown-group-label">Бесшовное видео WebM без фона</div>
+            <div class="dropdown-group-label">Видео (WebM / MP4 / MOV)</div>
             <button id="btnOpenWebmModal" class="dropdown-item">
-              <span>🎬 Срендерить WebM видео...</span>
-              <span class="dropdown-item-meta">Альфа-канал</span>
+              <span>🎬 Срендерить видео...</span>
+              <span class="dropdown-item-meta">WebM/MP4/MOV</span>
             </button>
           </div>
         </div>
@@ -236,6 +245,28 @@
 
             <div class="presets-quick-list" id="presetsQuickList">
               <!-- Rendered dynamically from /api/slider/presets -->
+            </div>
+          </div>
+
+          <!-- 0b. STUDIO BACKGROUND COLOR -->
+          <div class="panel-section">
+            <div class="section-title">
+              <span>Цвет фона студии</span>
+            </div>
+            <div class="bg-color-controls">
+              <div class="bg-picker-row">
+                <input type="color" id="inputBgColor" class="bg-native-picker" value="#08090d" title="Выбрать цвет фона студии" />
+                <input type="text" id="inputBgHex" class="bg-hex-input" value="#08090d" maxlength="7" placeholder="#08090d" />
+                <button type="button" id="btnResetBgColor" class="bg-reset-btn" title="Сбросить фон студии">Сброс</button>
+              </div>
+              <div class="bg-swatches-row" id="bgSwatchesRow">
+                <button type="button" class="bg-swatch-btn active" data-color="#08090d" style="background:#08090d;" title="Тёмная студия (#08090d)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#000000" style="background:#000000;" title="Чёрный (#000000)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#ffffff" style="background:#ffffff;" title="Белый (#ffffff)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#111827" style="background:#111827;" title="Графит (#111827)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#1e1b4b" style="background:#1e1b4b;" title="Индиго (#1e1b4b)"></button>
+                <button type="button" class="bg-swatch-btn" data-color="#064e3b" style="background:#064e3b;" title="Изумруд (#064e3b)"></button>
+              </div>
             </div>
           </div>
           
@@ -612,7 +643,7 @@
     </div>
   </div>
 
-  <!-- WebM Render Modal for Figma -->
+  <!-- Video Render Modal (WebM / MP4 / MOV) -->
   <div class="modal-overlay hidden" id="webmModal">
     <div class="modal-window webm-modal-window">
       <div class="modal-header">
@@ -624,8 +655,8 @@
             </svg>
           </div>
           <div>
-            <h3 class="modal-title">Рендеринг WebM без фона для Figma</h3>
-            <p class="modal-subtitle">Видео с прозрачным альфа-каналом — Figma воспроизводит его прямо внутри макетов</p>
+            <h3 class="modal-title">Рендеринг видео (WebM / MP4 / MOV)</h3>
+            <p class="modal-subtitle">Выбор формата, цвета фона студии и точного разрешения с фиксацией пропорций</p>
           </div>
         </div>
         <button id="btnCloseWebmModal" class="btn-icon" title="Закрыть">
@@ -638,6 +669,57 @@
 
       <div class="modal-body p-6">
         <div class="webm-render-options">
+          <div class="control-row">
+            <label>Формат видео</label>
+            <select id="videoFormatSelect" class="form-select w-64">
+              <option value="webm" selected>WebM (VP9 — Альфа или Фон)</option>
+              <option value="mp4">MPEG-4 / MP4 (H.264 — с фоном)</option>
+              <option value="mov">MOV (QuickTime — Альфа или Фон)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <label>Фон видео</label>
+            <div class="modal-bg-row w-64">
+              <select id="webmBgSelect" class="form-select">
+                <option value="transparent" selected>Прозрачный (Alpha RGBA)</option>
+                <option value="studio">Цвет фона студии (#08090d)</option>
+              </select>
+              <label class="modal-color-pill" title="Изменить цвет фона студии">
+                <input type="color" id="videoStudioColorPicker" value="#08090d" />
+                <span id="videoStudioColorHex">#08090d</span>
+              </label>
+            </div>
+          </div>
+          <div class="export-format-hint hidden" id="videoFormatHint"></div>
+
+          <div class="export-dims-block">
+            <div class="export-dims-header">
+              <span class="export-dims-title">Размер видео (px):</span>
+              <span class="dim-ratio-badge" id="videoRatioBadge">Пропорция зафиксирована</span>
+            </div>
+            <div class="export-dims-inputs">
+              <div class="dim-field">
+                <span class="dim-axis-label">W</span>
+                <input type="number" id="videoWidthInput" class="dim-number-input" min="64" max="7680" step="2" value="1280" />
+                <span class="dim-unit">px</span>
+              </div>
+              <button type="button" id="btnVideoAspectLock" class="dim-lock-btn active" title="Соотношение сторон заблокировано">
+                <span class="lock-state-icon">🔒</span>
+              </button>
+              <div class="dim-field">
+                <span class="dim-axis-label">H</span>
+                <input type="number" id="videoHeightInput" class="dim-number-input" min="64" max="4320" step="2" value="720" />
+                <span class="dim-unit">px</span>
+              </div>
+            </div>
+            <div class="dim-presets-row" id="videoDimPresets">
+              <button type="button" class="dim-chip-btn" data-scale="1">1× Канвас</button>
+              <button type="button" class="dim-chip-btn" data-width="1280">1280px</button>
+              <button type="button" class="dim-chip-btn" data-width="1920">1920px</button>
+            </div>
+          </div>
+
           <div class="control-row">
             <label>Тип бесшовного лупа</label>
             <select id="selectWebmLoopType" class="form-select w-64">
@@ -659,25 +741,10 @@
           <div class="control-row">
             <label>Битрейт видео</label>
             <select id="selectWebmBitrate" class="form-select w-64">
+              <option value="25000000" selected>25 Mbps (Максимальная четкость)</option>
               <option value="12000000">12 Mbps (Высокое качество)</option>
               <option value="6000000">6 Mbps (Сбалансированное)</option>
-              <option value="3000000">3 Mbps (Компактный размер)</option>
             </select>
-          </div>
-
-          <div class="webm-info-box">
-            <div class="info-row">
-              <span class="info-label">Формат:</span>
-              <span class="info-val">WebM (VP9 с прозрачным Alpha-каналом)</span>
-            </div>
-            <div class="info-row">
-              <span class="info-label">Фон:</span>
-              <span class="info-val text-success">100% Прозрачный (RGBA)</span>
-            </div>
-            <div class="info-row">
-              <span class="info-label">Совместимость:</span>
-              <span class="info-val">Figma (перетащите видео прямо на фрейм)</span>
-            </div>
           </div>
 
           <!-- Progress Bar (Visible during render) -->
@@ -705,6 +772,78 @@
     </div>
   </div>
 
+  <!-- PNG Custom Size Modal -->
+  <div class="modal-overlay hidden" id="pngModal">
+    <div class="modal-window webm-modal-window">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div>
+            <h3 class="modal-title">Экспорт PNG изображения</h3>
+            <p class="modal-subtitle">Задайте точные размеры в пикселях с сохранением пропорций</p>
+          </div>
+        </div>
+        <button id="btnClosePngModal" class="btn-icon" title="Закрыть">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body p-6">
+        <div class="webm-render-options">
+          <div class="export-dims-block">
+            <div class="export-dims-header">
+              <span class="export-dims-title">Размер PNG (px):</span>
+              <span class="dim-ratio-badge" id="pngRatioBadge">Пропорция зафиксирована</span>
+            </div>
+            <div class="export-dims-inputs">
+              <div class="dim-field">
+                <span class="dim-axis-label">W</span>
+                <input type="number" id="pngWidthInput" class="dim-number-input" min="32" max="7680" step="1" value="1280" />
+                <span class="dim-unit">px</span>
+              </div>
+              <button type="button" id="btnPngAspectLock" class="dim-lock-btn active" title="Соотношение сторон заблокировано">
+                <span class="lock-state-icon">🔒</span>
+              </button>
+              <div class="dim-field">
+                <span class="dim-axis-label">H</span>
+                <input type="number" id="pngHeightInput" class="dim-number-input" min="32" max="4320" step="1" value="720" />
+                <span class="dim-unit">px</span>
+              </div>
+            </div>
+            <div class="dim-presets-row" id="pngDimPresets">
+              <button type="button" class="dim-chip-btn" data-scale="1">1× Канвас</button>
+              <button type="button" class="dim-chip-btn" data-scale="2">2× Retina</button>
+              <button type="button" class="dim-chip-btn" data-width="1920">1920px</button>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <label>Фон изображения</label>
+            <div class="modal-bg-row w-64">
+              <select id="pngBgSelect" class="form-select">
+                <option value="transparent" selected>Прозрачный (Alpha RGBA)</option>
+                <option value="studio">Цвет фона студии (#08090d)</option>
+              </select>
+              <label class="modal-color-pill" title="Изменить цвет фона студии">
+                <input type="color" id="pngStudioColorPicker" value="#08090d" />
+                <span id="pngStudioColorHex">#08090d</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer-actions">
+        <button id="btnCancelPng" class="btn btn-secondary btn-sm">Отмена</button>
+        <button id="btnStartPngExport" class="btn btn-primary">
+          <span>Скачать PNG</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div class="toast-notification hidden" id="toastNotification">
     <div class="toast-content">
@@ -718,6 +857,8 @@
   <!-- External libraries: Three.js and GSAP -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <!-- Shared Export & QuickTime MOV Muxer -->
+  <script src="../shared/export-utils.js"></script>
   <!-- Main Application Script -->
   <script src="./slider.js"></script>
 </body>

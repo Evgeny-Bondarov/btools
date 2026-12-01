@@ -1,5 +1,299 @@
 [
   {
+    "name": "заполненные",
+    "config": {
+      "aspectRatioStr": "16/9",
+      "aspectRatio": 1.7777777777777777,
+      "slideCount": 8,
+      "slideGap": 10,
+      "cardHeight": 500,
+      "cardRadius": 6,
+      "isPlaying": false,
+      "mouseDisabled": false,
+      "rotationSpeed": 19,
+      "direction": 1,
+      "verticalSpin": false,
+      "verticalSpeed": 35,
+      "tiltX": -17.75,
+      "rollZ": 32,
+      "effectMode": "pixel",
+      "gizmoX": 0.43783783783783786,
+      "gizmoY": 0.2813299232736573,
+      "gizmoRx": 571.4435256391029,
+      "gizmoRy": 334.53473301069516,
+      "gizmoAngle": -34,
+      "gizmoShape": "rect",
+      "gizmoInnerRatio": 0.6176520318443529,
+      "pixelSize": 30,
+      "pixelScatter": 100,
+      "pixelWobble": 4,
+      "pixelSeed": 42.1337,
+      "threads": 26,
+      "wobble": 10,
+      "threadsSeed": 13.37,
+      "liquidFreq": 1,
+      "liquidStrength": 0.2,
+      "liquidSpeed": 1.5,
+      "liquidSeed": 17.89,
+      "fadeEnable": false,
+      "fadeDepth": 23,
+      "fadeLeft": true,
+      "fadeRight": true,
+      "fadeTop": false,
+      "fadeBottom": false,
+      "fadeEdgeDepth": 0.34,
+      "tearZoneWidth": 800,
+      "panMediaMode": true,
+      "slides": [
+        {
+          "index": 0,
+          "thumbUrl": "/btools/uploads/media_1796126965453_e7rv2.png",
+          "isCustom": true,
+          "imageAspect": 2.015860428231562,
+          "mediaOffset": {
+            "x": 47,
+            "y": 3
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 1,
+          "thumbUrl": "/btools/uploads/media_1796126730980_avvui.webp",
+          "isCustom": true,
+          "imageAspect": 0.14941302027748132,
+          "mediaOffset": {
+            "x": 0,
+            "y": 2724.6031746031745
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 2,
+          "thumbUrl": "/btools/uploads/media_1796126682075_sbmnb.webp",
+          "isCustom": true,
+          "imageAspect": 0.19138755980861244,
+          "mediaOffset": {
+            "x": 20,
+            "y": -811
+          },
+          "mediaScale": 1.2400000000000002,
+          "fitMode": 0
+        },
+        {
+          "index": 3,
+          "thumbUrl": "/btools/uploads/media_1796126652497_y4cns.webp",
+          "isCustom": true,
+          "imageAspect": 0.2693343593689881,
+          "mediaOffset": {
+            "x": 14,
+            "y": 1400.15873015873
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 4,
+          "thumbUrl": "/btools/uploads/media_1796126405595_c7mb9.webp",
+          "isCustom": true,
+          "imageAspect": 0.3538033864038413,
+          "mediaOffset": {
+            "x": 5,
+            "y": 1021.1904761904761
+          },
+          "mediaScale": 1.07,
+          "fitMode": 0
+        },
+        {
+          "index": 5,
+          "thumbUrl": "/btools/uploads/media_1796126283229_h9bb8.webp",
+          "isCustom": true,
+          "imageAspect": 0.21521906225980014,
+          "mediaOffset": {
+            "x": 0,
+            "y": 1815.0793650793648
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 6,
+          "thumbUrl": "/btools/uploads/media_1796126535038_vce0k.webp",
+          "isCustom": true,
+          "imageAspect": 0.49122807017543857,
+          "mediaOffset": {
+            "x": -10,
+            "y": 654.7619047619047
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 7,
+          "thumbUrl": "/btools/uploads/media_1796126581304_awykc.webp",
+          "isCustom": true,
+          "imageAspect": 0.26590693257359926,
+          "mediaOffset": {
+            "x": 0,
+            "y": 1421.428571428571
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        }
+      ]
+    },
+    "id": "ring_preset_1796126999191",
+    "createdAt": "2026-12-01T12:09:59.191Z"
+  },
+  {
+    "name": "8",
+    "config": {
+      "aspectRatioStr": "16/9",
+      "aspectRatio": 1.7777777777777777,
+      "slideCount": 8,
+      "slideGap": 10,
+      "cardHeight": 500,
+      "cardRadius": 6,
+      "isPlaying": false,
+      "mouseDisabled": true,
+      "rotationSpeed": 19,
+      "direction": 1,
+      "verticalSpin": false,
+      "verticalSpeed": 35,
+      "tiltX": -17.75,
+      "rollZ": 32,
+      "effectMode": "pixel",
+      "gizmoX": 0.43783783783783786,
+      "gizmoY": 0.2813299232736573,
+      "gizmoRx": 571.4435256391029,
+      "gizmoRy": 334.53473301069516,
+      "gizmoAngle": -34,
+      "gizmoShape": "rect",
+      "gizmoInnerRatio": 0.6176520318443529,
+      "pixelSize": 30,
+      "pixelScatter": 100,
+      "pixelWobble": 4,
+      "pixelSeed": 42.1337,
+      "threads": 26,
+      "wobble": 10,
+      "threadsSeed": 13.37,
+      "liquidFreq": 1,
+      "liquidStrength": 0.2,
+      "liquidSpeed": 1.5,
+      "liquidSeed": 17.89,
+      "fadeEnable": false,
+      "fadeDepth": 23,
+      "fadeLeft": true,
+      "fadeRight": true,
+      "fadeTop": false,
+      "fadeBottom": false,
+      "fadeEdgeDepth": 0.34,
+      "tearZoneWidth": 800,
+      "panMediaMode": true,
+      "slides": [
+        {
+          "index": 0,
+          "thumbUrl": "./img/motion_blur_portrait_01.jpg",
+          "isCustom": false,
+          "imageAspect": 0.666015625,
+          "mediaOffset": {
+            "x": 0,
+            "y": 0
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 1,
+          "thumbUrl": "./img/motion_blur_portrait_02.jpg",
+          "isCustom": false,
+          "imageAspect": 0.666015625,
+          "mediaOffset": {
+            "x": 0,
+            "y": 0
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 2,
+          "thumbUrl": "./img/motion_blur_portrait_03.jpg",
+          "isCustom": false,
+          "imageAspect": 0.666015625,
+          "mediaOffset": {
+            "x": 0,
+            "y": 0
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 3,
+          "thumbUrl": "./img/motion_blur_portrait_04.jpg",
+          "isCustom": false,
+          "imageAspect": 0.666015625,
+          "mediaOffset": {
+            "x": 0,
+            "y": 0
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 4,
+          "thumbUrl": "./img/motion_blur_portrait_05.jpg",
+          "isCustom": false,
+          "imageAspect": 0.666015625,
+          "mediaOffset": {
+            "x": 0,
+            "y": 0
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 5,
+          "thumbUrl": "/btools/uploads/media_1796126283229_h9bb8.webp",
+          "isCustom": true,
+          "imageAspect": 0.21521906225980014,
+          "mediaOffset": {
+            "x": 0,
+            "y": 1815.0793650793648
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 6,
+          "thumbUrl": "./img/motion_blur_portrait_01.jpg",
+          "isCustom": false,
+          "imageAspect": 0.666015625,
+          "mediaOffset": {
+            "x": 0,
+            "y": 0
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        },
+        {
+          "index": 7,
+          "thumbUrl": "./img/motion_blur_portrait_02.jpg",
+          "isCustom": false,
+          "imageAspect": 0.666015625,
+          "mediaOffset": {
+            "x": 0,
+            "y": 0
+          },
+          "mediaScale": 1,
+          "fitMode": 0
+        }
+      ]
+    },
+    "id": "ring_preset_1796126322645",
+    "createdAt": "2026-12-01T11:58:42.645Z"
+  },
+  {
     "name": "8",
     "config": {
       "aspectRatioStr": "16/9",

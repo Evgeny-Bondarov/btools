@@ -57,7 +57,12 @@
     
     // Interaction mode: 'pan_media' (Casemaker pan/zoom) vs 'scroll_slider'
     panMediaMode: false,
+
+    // Studio background color (used on canvas and in PNG/video exports with background)
+    bgColor: "#08090d"
   };
+
+  window.CONFIG = CONFIG;
 
   // Default images from unwoven
   const DEFAULT_IMAGES = [
@@ -1400,6 +1405,30 @@
       CONFIG.pauseOnHover = e.target.checked;
     });
 
+    // Studio Background Color Controls (Sidebar + Modals Sync)
+    const inputBgColor = document.getElementById("inputBgColor");
+    const inputBgHex = document.getElementById("inputBgHex");
+    const videoStudioColorPicker = document.getElementById("videoStudioColorPicker");
+    const pngStudioColorPicker = document.getElementById("pngStudioColorPicker");
+
+    inputBgColor?.addEventListener("input", (e) => setStudioBgColor(e.target.value, true));
+    inputBgHex?.addEventListener("change", (e) => setStudioBgColor(e.target.value, true));
+    inputBgHex?.addEventListener("input", (e) => {
+      if (/^#?[0-9a-fA-F]{6}$/.test(e.target.value.trim())) {
+        setStudioBgColor(e.target.value, true);
+      }
+    });
+    videoStudioColorPicker?.addEventListener("input", (e) => setStudioBgColor(e.target.value, true));
+    pngStudioColorPicker?.addEventListener("input", (e) => setStudioBgColor(e.target.value, true));
+
+    document.querySelectorAll("#bgSwatchesRow .bg-swatch-btn").forEach(btn => {
+      btn.addEventListener("click", () => setStudioBgColor(btn.dataset.color, true));
+    });
+    document.getElementById("btnResetBgColor")?.addEventListener("click", () => {
+      setStudioBgColor(DEFAULT_BG_COLOR, false);
+    });
+    setStudioBgColor(CONFIG.bgColor, false);
+
     // Entire Construction Screen-Edge Erase / Fade (Left, Right, Top, Bottom)
     const chkFadeLeft = document.getElementById("chkFadeLeft");
     const chkFadeRight = document.getElementById("chkFadeRight");
@@ -1710,7 +1739,8 @@
         liquidStrength: CONFIG.liquidStrength,
         liquidSpeed: CONFIG.liquidSpeed,
         liquidSeed: CONFIG.liquidSeed,
-        slideCount: slidesData.length
+        slideCount: slidesData.length,
+        bgColor: CONFIG.bgColor
       },
       slides: slidesConfig
     };
@@ -1766,6 +1796,7 @@
     CONFIG.liquidFreq = cfg.liquidFreq || 6.0;
     CONFIG.liquidStrength = cfg.liquidStrength || 1.2;
     CONFIG.liquidSpeed = cfg.liquidSpeed || 1.5;
+    setStudioBgColor(cfg.bgColor || DEFAULT_BG_COLOR, !!cfg.bgColor);
 
     // Apply uniforms
     shared.uRadius.value = CONFIG.cardRadius;
@@ -2217,6 +2248,7 @@ export default function MockupSlider({
       cardRadius: CONFIG.cardRadius,
       cardGap: CONFIG.cardGap,
       slideCount: slidesData.length,
+      bgColor: CONFIG.bgColor,
       animation: {
         speed: CONFIG.scrollSpeed,
         direction: CONFIG.direction,
@@ -2260,24 +2292,172 @@ export default function MockupSlider({
   }
 
   /* ================================================================== *
-   * 15. Figma Export: Transparent PNG (1x, 2x) & Seamless WebM
+   * 15. Export: Studio Background, PNG (Exact Dimensions), WebM / MP4 / MOV
    * ================================================================== */
+
+  const DEFAULT_BG_COLOR = "#08090d";
+
+  function setStudioBgColor(rawHex, applySolidOnStage = true) {
+    const hex = BToolsExport.normalizeHex(rawHex, DEFAULT_BG_COLOR);
+    CONFIG.bgColor = hex;
+
+    if (stageContainer) {
+      stageContainer.style.background = applySolidOnStage ? hex : "";
+    }
+
+    const inputBgColor = document.getElementById("inputBgColor");
+    const inputBgHex = document.getElementById("inputBgHex");
+    const videoStudioColorPicker = document.getElementById("videoStudioColorPicker");
+    const videoStudioColorHex = document.getElementById("videoStudioColorHex");
+    const pngStudioColorPicker = document.getElementById("pngStudioColorPicker");
+    const pngStudioColorHex = document.getElementById("pngStudioColorHex");
+
+    if (inputBgColor) inputBgColor.value = hex;
+    if (inputBgHex) inputBgHex.value = hex;
+    if (videoStudioColorPicker) videoStudioColorPicker.value = hex;
+    if (videoStudioColorHex) videoStudioColorHex.textContent = hex;
+    if (pngStudioColorPicker) pngStudioColorPicker.value = hex;
+    if (pngStudioColorHex) pngStudioColorHex.textContent = hex;
+
+    const webmBgStudioOpt = document.querySelector('#webmBgSelect option[value="studio"]');
+    if (webmBgStudioOpt) webmBgStudioOpt.textContent = `Цвет фона студии (${hex})`;
+    const pngBgStudioOpt = document.querySelector('#pngBgSelect option[value="studio"]');
+    if (pngBgStudioOpt) pngBgStudioOpt.textContent = `Цвет фона студии (${hex})`;
+
+    document.querySelectorAll("#bgSwatchesRow .bg-swatch-btn").forEach(btn => {
+      btn.classList.toggle("active", (btn.dataset.color || "").toLowerCase() === hex);
+    });
+  }
+
+  function applyExportViewport(exportW, exportH, withBg) {
+    const originalRatio = renderer.getPixelRatio();
+    const scaleFactor = exportH / Math.max(1, viewportHeight);
+    const worldW = exportW / scaleFactor;
+    const worldH = viewportHeight;
+
+    renderer.setPixelRatio(1);
+    renderer.setSize(exportW, exportH, false);
+
+    camera.left = -worldW / 2;
+    camera.right = worldW / 2;
+    camera.top = worldH / 2;
+    camera.bottom = -worldH / 2;
+    camera.updateProjectionMatrix();
+
+    shared.uHalfWidth.value = worldW / 2;
+    shared.uHalfHeight.value = worldH / 2;
+
+    if (withBg) {
+      const bgCol = new THREE.Color(CONFIG.bgColor || DEFAULT_BG_COLOR);
+      scene.background = bgCol;
+      renderer.setClearColor(bgCol, 1.0);
+    } else {
+      scene.background = null;
+      renderer.setClearColor(0x000000, 0.0);
+    }
+
+    return { originalRatio };
+  }
+
+  function restoreExportViewport(state) {
+    scene.background = null;
+    renderer.setClearColor(0x000000, 0.0);
+    renderer.setPixelRatio(state.originalRatio);
+    renderer.setSize(viewportWidth, viewportHeight);
+
+    camera.left = -viewportWidth / 2;
+    camera.right = viewportWidth / 2;
+    camera.top = viewportHeight / 2;
+    camera.bottom = -viewportHeight / 2;
+    camera.updateProjectionMatrix();
+
+    shared.uHalfWidth.value = viewportWidth / 2;
+    shared.uHalfHeight.value = viewportHeight / 2;
+  }
+
+  let isRecordingWebm = false;
 
   function setupFigmaExportEvents() {
     const btnFigmaExport = document.getElementById("btnFigmaExport");
     const figmaDropdownMenu = document.getElementById("figmaDropdownMenu");
     const btnExportPng1x = document.getElementById("btnExportPng1x");
     const btnExportPng2x = document.getElementById("btnExportPng2x");
+    const btnExportPngBg = document.getElementById("btnExportPngBg");
+    const btnOpenPngModal = document.getElementById("btnOpenPngModal");
+    const pngModal = document.getElementById("pngModal");
+    const btnClosePngModal = document.getElementById("btnClosePngModal");
+    const btnCancelPng = document.getElementById("btnCancelPng");
+    const btnStartPngExport = document.getElementById("btnStartPngExport");
+
     const btnOpenWebmModal = document.getElementById("btnOpenWebmModal");
     const webmModal = document.getElementById("webmModal");
     const btnCloseWebmModal = document.getElementById("btnCloseWebmModal");
     const btnCancelWebm = document.getElementById("btnCancelWebm");
     const btnStartWebmRender = document.getElementById("btnStartWebmRender");
     const groupWebmFps = document.getElementById("groupWebmFps");
+    const videoFormatSelect = document.getElementById("videoFormatSelect");
+    const webmBgSelect = document.getElementById("webmBgSelect");
+    const videoFormatHint = document.getElementById("videoFormatHint");
+    const btnStartWebmText = document.getElementById("btnStartWebmText");
 
     if (!btnFigmaExport || !figmaDropdownMenu) return;
 
-    // Toggle Dropdown
+    const getBaseStageSize = () => ({
+      width: Math.max(100, Math.round(viewportWidth || stage.clientWidth || 1280)),
+      height: Math.max(100, Math.round(viewportHeight || stage.clientHeight || 720))
+    });
+
+    const pngDimCtrl = BToolsExport.createDimensionController({
+      widthInput: document.getElementById("pngWidthInput"),
+      heightInput: document.getElementById("pngHeightInput"),
+      lockBtn: document.getElementById("btnPngAspectLock"),
+      ratioBadgeEl: document.getElementById("pngRatioBadge"),
+      presetButtons: Array.from(document.querySelectorAll("#pngDimPresets .dim-chip-btn")),
+      getBaseSize: getBaseStageSize,
+      roundEven: false
+    });
+
+    const videoDimCtrl = BToolsExport.createDimensionController({
+      widthInput: document.getElementById("videoWidthInput"),
+      heightInput: document.getElementById("videoHeightInput"),
+      lockBtn: document.getElementById("btnVideoAspectLock"),
+      ratioBadgeEl: document.getElementById("videoRatioBadge"),
+      presetButtons: Array.from(document.querySelectorAll("#videoDimPresets .dim-chip-btn")),
+      getBaseSize: getBaseStageSize,
+      roundEven: true
+    });
+
+    let pngDimsInitialized = false;
+    let videoDimsInitialized = false;
+
+    function syncVideoFormatUI() {
+      const fmt = videoFormatSelect?.value || "webm";
+      const transparentOpt = webmBgSelect?.querySelector('option[value="transparent"]');
+      if (fmt === "mp4") {
+        if (transparentOpt) transparentOpt.disabled = true;
+        if (webmBgSelect) webmBgSelect.value = "studio";
+        if (videoFormatHint) {
+          videoFormatHint.textContent = "MPEG-4 (H.264) не поддерживает альфа-канал — рендер выполняется с выбранным цветом фона студии.";
+          videoFormatHint.classList.remove("hidden");
+        }
+        if (btnStartWebmText) btnStartWebmText.textContent = "Начать рендеринг MP4";
+      } else if (fmt === "mov") {
+        if (transparentOpt) transparentOpt.disabled = false;
+        if (videoFormatHint) {
+          videoFormatHint.textContent = "QuickTime MOV (PNG RGBA) поддерживает как прозрачный фон, так и цвет студии без потерь.";
+          videoFormatHint.classList.remove("hidden");
+        }
+        if (btnStartWebmText) btnStartWebmText.textContent = "Начать рендеринг MOV";
+      } else {
+        if (transparentOpt) transparentOpt.disabled = false;
+        if (videoFormatHint) videoFormatHint.classList.add("hidden");
+        if (btnStartWebmText) btnStartWebmText.textContent = "Начать рендеринг WebM";
+      }
+    }
+
+    videoFormatSelect?.addEventListener("change", syncVideoFormatUI);
+    syncVideoFormatUI();
+
     btnFigmaExport.addEventListener("click", (e) => {
       e.stopPropagation();
       figmaDropdownMenu.classList.toggle("hidden");
@@ -2289,21 +2469,50 @@ export default function MockupSlider({
       }
     });
 
-    // PNG 1x
     btnExportPng1x.addEventListener("click", () => {
       figmaDropdownMenu.classList.add("hidden");
-      exportPNG(1);
+      exportPNG(1, false);
     });
 
-    // PNG 2x Retina
     btnExportPng2x.addEventListener("click", () => {
       figmaDropdownMenu.classList.add("hidden");
-      exportPNG(2);
+      exportPNG(2, false);
     });
 
-    // Open WebM Modal
+    btnExportPngBg?.addEventListener("click", () => {
+      figmaDropdownMenu.classList.add("hidden");
+      exportPNG(2, true);
+    });
+
+    btnOpenPngModal?.addEventListener("click", () => {
+      figmaDropdownMenu.classList.add("hidden");
+      if (!pngDimsInitialized) {
+        pngDimCtrl.syncFromCanvas(1);
+        pngDimsInitialized = true;
+      }
+      pngModal?.classList.remove("hidden");
+    });
+
+    btnClosePngModal?.addEventListener("click", () => pngModal?.classList.add("hidden"));
+    btnCancelPng?.addEventListener("click", () => pngModal?.classList.add("hidden"));
+    pngModal?.addEventListener("click", (e) => {
+      if (e.target === pngModal) pngModal.classList.add("hidden");
+    });
+
+    btnStartPngExport?.addEventListener("click", () => {
+      const { width, height } = pngDimCtrl.getDimensions();
+      const withBg = document.getElementById("pngBgSelect")?.value === "studio";
+      exportPNGCustom(width, height, withBg);
+      pngModal?.classList.add("hidden");
+    });
+
     btnOpenWebmModal.addEventListener("click", () => {
       figmaDropdownMenu.classList.add("hidden");
+      if (!videoDimsInitialized) {
+        videoDimCtrl.syncFromCanvas(1);
+        videoDimsInitialized = true;
+      }
+      syncVideoFormatUI();
       webmModal.classList.remove("hidden");
     });
 
@@ -2314,7 +2523,6 @@ export default function MockupSlider({
       if (e.target === webmModal) webmModal.classList.add("hidden");
     });
 
-    // FPS toggle
     let chosenFps = 30;
     groupWebmFps.querySelectorAll(".btn-toggle").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -2324,49 +2532,41 @@ export default function MockupSlider({
       });
     });
 
-    // Start WebM Render
     btnStartWebmRender.addEventListener("click", () => {
+      const format = videoFormatSelect?.value || "webm";
+      const bgMode = format === "mp4" ? "studio" : (webmBgSelect?.value || "transparent");
       const loopType = document.getElementById("selectWebmLoopType").value;
       const bitrate = parseInt(document.getElementById("selectWebmBitrate").value, 10);
-      startWebmRender(loopType, chosenFps, bitrate);
+      const { width, height } = videoDimCtrl.getDimensions();
+      startVideoExport({ format, bgMode, loopType, fps: chosenFps, bitrate, width, height });
     });
   }
 
-  function exportPNG(scale = 1) {
+  function exportPNGCustom(exportW, exportH, withBg = false) {
     if (!renderer) return;
-
-    const originalRatio = renderer.getPixelRatio();
-    const originalWidth = viewportWidth;
-    const originalHeight = viewportHeight;
-
-    // Render cleanly without background (alpha: true)
-    renderer.setPixelRatio(scale);
-    renderer.setSize(originalWidth, originalHeight, false);
+    const state = applyExportViewport(exportW, exportH, withBg);
     renderer.render(scene, camera);
-
     const dataUrl = renderer.domElement.toDataURL("image/png");
+    restoreExportViewport(state);
 
-    // Restore viewport scale
-    renderer.setPixelRatio(originalRatio);
-    renderer.setSize(originalWidth, originalHeight);
-
-    // Download file
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = `slider-mockup-${scale}x-transparent.png`;
-    link.click();
-
-    showToast(`✓ Скачан PNG (${scale}x) без фона для Figma!`);
+    BToolsExport.triggerDownload(
+      dataUrl,
+      `slider-studio-${exportW}x${exportH}${withBg ? "-studio-bg" : "-alpha"}.png`
+    );
+    showToast(`✓ Скачан PNG (${exportW}×${exportH}px)!`);
   }
 
-  let isRecordingWebm = false;
+  function exportPNG(scale = 1, withBg = false) {
+    const w = Math.round((viewportWidth || stage.clientWidth) * scale);
+    const h = Math.round((viewportHeight || stage.clientHeight) * scale);
+    exportPNGCustom(w, h, withBg);
+  }
 
-  function startWebmRender(loopType, fps = 30, bitrate = 12000000) {
+  async function startVideoExport({ format = "webm", bgMode = "transparent", loopType, fps = 30, bitrate = 25000000, width, height }) {
     if (isRecordingWebm || !renderer) return;
 
     const speed = Math.max(20, Math.abs(CONFIG.scrollSpeed));
     let durationSeconds = 4.0;
-
     if (loopType === "one_card") {
       durationSeconds = Math.max(1.5, pitch / speed);
     } else if (loopType === "full_cycle") {
@@ -2376,53 +2576,22 @@ export default function MockupSlider({
     } else if (loopType === "fixed_10s") {
       durationSeconds = 10.0;
     }
-
     durationSeconds = Math.min(30, durationSeconds);
-
-    const canvas = renderer.domElement;
-    let stream;
-    try {
-      stream = canvas.captureStream(0);
-    } catch (e) {
-      alert("captureStream не поддерживается вашим браузером. Используйте Google Chrome или Edge.");
-      return;
-    }
-
-    const track = stream.getVideoTracks()[0];
-
-    let mimeType = 'video/webm;codecs=vp9';
-    if (!MediaRecorder.isTypeSupported(mimeType)) {
-      mimeType = 'video/webm;codecs=vp8';
-      if (!MediaRecorder.isTypeSupported(mimeType)) {
-        mimeType = 'video/webm';
-      }
-    }
-
-    let recorder;
-    try {
-      recorder = new MediaRecorder(stream, {
-        mimeType,
-        videoBitsPerSecond: Math.max(16_000_000, bitrate)
-      });
-    } catch (err) {
-      console.warn("Fallback MediaRecorder:", err);
-      recorder = new MediaRecorder(stream);
-    }
-
-    const chunks = [];
-    recorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) chunks.push(e.data);
-    };
 
     const progressWrap = document.getElementById("webmProgressWrap");
     const progressBar = document.getElementById("webmProgressBar");
     const progressPercent = document.getElementById("webmProgressPercent");
+    const progressText = document.getElementById("webmProgressText");
     const btnStartText = document.getElementById("btnStartWebmText");
     const btnStart = document.getElementById("btnStartWebmRender");
+    const btnCancel = document.getElementById("btnCancelWebm");
 
     progressWrap.classList.remove("hidden");
     progressBar.style.width = "0%";
     progressPercent.textContent = "0%";
+    if (progressText) {
+      progressText.textContent = format === "mov" ? "Сборка QuickTime MOV кадров..." : `Запись ${format.toUpperCase()}...`;
+    }
     btnStart.disabled = true;
     btnStartText.textContent = "Идет запись...";
     isRecordingWebm = true;
@@ -2431,96 +2600,71 @@ export default function MockupSlider({
     CONFIG.isPlaying = true;
     updateVelocityTarget();
 
-    recorder.onstop = () => {
+    const withBg = bgMode === "studio";
+    const exportState = applyExportViewport(width, height, withBg);
+    const totalFrames = Math.round(durationSeconds * fps);
+    const startUtime = shared.uTime.value;
+    const half = stripSpan / 2;
+
+    let isCancelled = false;
+    const cancelHandler = () => {
+      isCancelled = true;
+    };
+    btnCancel?.addEventListener("click", cancelHandler, { once: true });
+
+    const cleanup = () => {
+      restoreExportViewport(exportState);
       isRecordingWebm = false;
       btnStart.disabled = false;
-      btnStartText.textContent = "Начать рендеринг WebM";
+      btnStartText.textContent = `Начать рендеринг ${format.toUpperCase()}`;
       progressWrap.classList.add("hidden");
       document.getElementById("webmModal").classList.add("hidden");
-
       if (!wasPlaying) {
         CONFIG.isPlaying = false;
         motion.velocity = 0;
       }
-
-      const blob = new Blob(chunks, { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `slider-studio-${durationSeconds}s-${fps}fps.webm`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast(`🎬 WebM видео (${fps} FPS) готово без микро-рывков!`);
     };
 
-    const totalFrames = Math.round(durationSeconds * fps);
-    const frameIntervalMs = 1000 / fps;
-    const startUtime = shared.uTime.value;
-    const half = stripSpan / 2;
+    await BToolsExport.runVideoExport({
+      format,
+      fps,
+      totalFrames,
+      width,
+      height,
+      hasAlpha: !withBg,
+      bitrate: Math.max(16_000_000, bitrate),
+      canvas: renderer.domElement,
+      filenameBase: `slider-studio-${width}x${height}-${Math.round(durationSeconds)}s-${fps}fps${withBg ? "-studio-bg" : "-alpha"}`,
+      isCancelled: () => isCancelled,
+      renderFrame: (frameIdx) => {
+        const stepTime = startUtime + (frameIdx / fps);
+        offset += motion.velocity * (1 / fps);
+        shared.uTime.value = stepTime;
 
-    function renderSingleFrame(frameIdx) {
-      const stepTime = startUtime + (frameIdx / fps);
-      offset += motion.velocity * (1 / fps);
-      shared.uTime.value = stepTime;
-
-      for (let i = 0; i < cards.length; i++) {
-        const card = cards[i];
-        const x = ((card.baseX - offset) % stripSpan + stripSpan) % stripSpan;
-        card.mesh.position.x = x - half;
-      }
-
-      renderer.render(scene, camera);
-      if (track && track.requestFrame) {
-        track.requestFrame();
-      }
-    }
-
-    // Initial frame
-    renderSingleFrame(0);
-    recorder.start();
-
-    (async () => {
-      const startTime = performance.now();
-      for (let frame = 0; frame < totalFrames; frame++) {
-        renderSingleFrame(frame);
-
-        const pct = Math.min(100, Math.round(((frame + 1) / totalFrames) * 100));
+        for (let i = 0; i < cards.length; i++) {
+          const card = cards[i];
+          const x = ((card.baseX - offset) % stripSpan + stripSpan) % stripSpan;
+          card.mesh.position.x = x - half;
+        }
+        renderer.render(scene, camera);
+      },
+      onProgress: (pct) => {
         progressBar.style.width = `${pct}%`;
         progressPercent.textContent = `${pct}%`;
-
-        const targetTime = startTime + (frame + 1) * frameIntervalMs;
-        const delay = Math.max(0, targetTime - performance.now());
-        if (delay > 0) {
-          await new Promise(r => setTimeout(r, delay));
+      },
+      onError: (err) => {
+        cleanup();
+        showToast(err.message || "Ошибка экспорта видео");
+      },
+      onDone: (res) => {
+        cleanup();
+        if (res.cancelled) {
+          showToast("Рендеринг отменён");
         } else {
-          await new Promise(r => setTimeout(r, 0));
+          showToast(`🎬 ${format.toUpperCase()} (${width}×${height}, ${fps} FPS) готов!`);
         }
       }
-
-      await new Promise(r => setTimeout(r, 150));
-      if (recorder.state === "recording") {
-        recorder.stop();
-      }
-    })();
-      progressWrap.classList.add("hidden");
-      document.getElementById("webmModal").classList.add("hidden");
-
-      if (!wasPlaying) {
-        CONFIG.isPlaying = false;
-        updateVelocityTarget();
-      }
-
-      const blob = new Blob(chunks, { type: mimeType });
-      const videoUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = videoUrl;
-      a.download = `slider-seamless-transparent-${Math.round(durationSeconds)}s.webm`;
-      a.click();
-
-      showToast("✓ Бесшовное WebM видео без фона скачано! Перетащите в Figma.");
-    };
+    });
   }
 
   /* ================================================================== *
