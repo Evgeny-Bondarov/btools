@@ -2472,6 +2472,8 @@ export default function MockupSlider({
     const videoDurationMode = document.getElementById("videoDurationMode");
     const videoDurationInput = document.getElementById("videoDurationInput");
     const videoDurationTelemetry = document.getElementById("videoDurationTelemetry");
+    const videoCompressionSelect = document.getElementById("videoCompressionSelect");
+    const videoCompressionTelemetry = document.getElementById("videoCompressionTelemetry");
 
     let chosenFps = 30;
 
@@ -2489,6 +2491,24 @@ export default function MockupSlider({
       });
     }
 
+    function syncCompressionTelemetryUI() {
+      if (!videoCompressionTelemetry) return;
+      const format = videoFormatSelect?.value || "webm";
+      const bgMode = format === "mp4" ? "studio" : (webmBgSelect?.value || "transparent");
+      const plan = getStripVideoPlan();
+      const dims = videoDimCtrl ? videoDimCtrl.getDimensions() : { width: 1280, height: 720 };
+      const info = BToolsExport.getCompressionInfo({
+        format,
+        profileId: videoCompressionSelect?.value || "balanced",
+        hasAlpha: bgMode === "transparent",
+        durationSeconds: plan.durationSeconds,
+        fps: chosenFps,
+        width: dims.width,
+        height: dims.height
+      });
+      videoCompressionTelemetry.textContent = info.telemetryText;
+    }
+
     function syncDurationPlanUI() {
       const mode = videoDurationMode?.value || "auto_original";
       const isAuto = mode === "auto_original" || mode === "auto_step";
@@ -2503,9 +2523,20 @@ export default function MockupSlider({
       if (videoDurationTelemetry) {
         videoDurationTelemetry.textContent = plan.summaryText;
       }
+      syncCompressionTelemetryUI();
     }
 
     videoDurationMode?.addEventListener("change", syncDurationPlanUI);
+    videoCompressionSelect?.addEventListener("change", syncCompressionTelemetryUI);
+    webmBgSelect?.addEventListener("change", () => {
+      syncVideoFormatUI();
+      syncCompressionTelemetryUI();
+    });
+    document.getElementById("videoWidthInput")?.addEventListener("input", syncCompressionTelemetryUI);
+    document.getElementById("videoHeightInput")?.addEventListener("input", syncCompressionTelemetryUI);
+    document.querySelectorAll("#videoDimPresets .dim-chip-btn").forEach(btn => {
+      btn.addEventListener("click", () => setTimeout(syncCompressionTelemetryUI, 0));
+    });
     videoDurationInput?.addEventListener("input", () => {
       if (videoDurationMode && (videoDurationMode.value === "auto_original" || videoDurationMode.value === "auto_step")) {
         videoDurationMode.value = "manual_original";
@@ -2545,6 +2576,7 @@ export default function MockupSlider({
 
     function syncVideoFormatUI() {
       const fmt = videoFormatSelect?.value || "webm";
+      const bgMode = webmBgSelect?.value || "transparent";
       const transparentOpt = webmBgSelect?.querySelector('option[value="transparent"]');
       if (fmt === "mp4") {
         if (transparentOpt) transparentOpt.disabled = true;
@@ -2557,7 +2589,9 @@ export default function MockupSlider({
       } else if (fmt === "mov") {
         if (transparentOpt) transparentOpt.disabled = false;
         if (videoFormatHint) {
-          videoFormatHint.textContent = "QuickTime MOV (PNG RGBA) поддерживает как прозрачный фон, так и цвет студии без потерь.";
+          videoFormatHint.textContent = bgMode === "transparent"
+            ? "QuickTime MOV с прозрачным фоном использует PNG RGBA без потерь."
+            : "QuickTime MOV с фоном студии использует компактный Photo-JPEG (или PNG в режиме Мастер).";
           videoFormatHint.classList.remove("hidden");
         }
         if (btnStartWebmText) btnStartWebmText.textContent = "Начать рендеринг MOV";
@@ -2568,7 +2602,10 @@ export default function MockupSlider({
       }
     }
 
-    videoFormatSelect?.addEventListener("change", syncVideoFormatUI);
+    videoFormatSelect?.addEventListener("change", () => {
+      syncVideoFormatUI();
+      syncCompressionTelemetryUI();
+    });
     syncVideoFormatUI();
 
     btnFigmaExport.addEventListener("click", (e) => {
@@ -2650,9 +2687,18 @@ export default function MockupSlider({
       const format = videoFormatSelect?.value || "webm";
       const bgMode = format === "mp4" ? "studio" : (webmBgSelect?.value || "transparent");
       const plan = getStripVideoPlan();
-      const bitrate = parseInt(document.getElementById("selectWebmBitrate").value, 10);
+      const compressionId = videoCompressionSelect?.value || "balanced";
       const { width, height } = videoDimCtrl.getDimensions();
-      startVideoExport({ format, bgMode, plan, fps: chosenFps, bitrate, width, height });
+      const compInfo = BToolsExport.getCompressionInfo({
+        format,
+        profileId: compressionId,
+        hasAlpha: bgMode === "transparent",
+        durationSeconds: plan.durationSeconds,
+        fps: chosenFps,
+        width,
+        height
+      });
+      startVideoExport({ format, bgMode, plan, fps: chosenFps, bitrate: compInfo.bitrate, compressionProfile: compressionId, width, height });
     });
   }
 
@@ -2676,7 +2722,7 @@ export default function MockupSlider({
     exportPNGCustom(w, h, withBg);
   }
 
-  async function startVideoExport({ format = "webm", bgMode = "transparent", plan, fps = 30, bitrate = 25000000, width, height }) {
+  async function startVideoExport({ format = "webm", bgMode = "transparent", plan, fps = 30, bitrate = 5000000, compressionProfile = "balanced", width, height }) {
     if (isRecordingWebm || !renderer) return;
 
     const progressWrap = document.getElementById("webmProgressWrap");
@@ -2734,7 +2780,8 @@ export default function MockupSlider({
       width,
       height,
       hasAlpha: !withBg,
-      bitrate: Math.max(16_000_000, bitrate),
+      bitrate,
+      compressionProfile,
       canvas: renderer.domElement,
       filenameBase: `slider-studio-${width}x${height}-${plan.durationSeconds.toFixed(1)}s-${fps}fps${withBg ? "-studio-bg" : "-alpha"}`,
       isCancelled: () => isCancelled,

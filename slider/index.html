@@ -755,13 +755,15 @@
           </div>
 
           <div class="control-row">
-            <label>Битрейт видео</label>
-            <select id="selectWebmBitrate" class="form-select w-64">
-              <option value="25000000" selected>25 Mbps (Максимальная четкость)</option>
-              <option value="12000000">12 Mbps (Высокое качество)</option>
-              <option value="6000000">6 Mbps (Сбалансированное)</option>
+            <label>Компрессия и качество</label>
+            <select id="videoCompressionSelect" class="form-select w-64">
+              <option value="web">Web (2 Mbps / JPEG 78% — мин. размер)</option>
+              <option value="balanced" selected>Сбалансированное (5 Mbps / JPEG 88% — рекоменд.)</option>
+              <option value="high">Высокое (10 Mbps / JPEG 94% — шоурил)</option>
+              <option value="master">Мастер (25 Mbps / PNG Lossless — монтаж)</option>
             </select>
           </div>
+          <div class="compression-telemetry" id="videoCompressionTelemetry"></div>
 
           <!-- Progress Bar (Visible during render) -->
           <div class="render-progress-wrap hidden" id="webmProgressWrap">

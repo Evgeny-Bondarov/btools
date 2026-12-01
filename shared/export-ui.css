@@ -334,6 +334,13 @@
   color: #10b981;
 }
 
+.compression-telemetry {
+  margin-top: 5px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  color: #fbbf24;
+}
+
 /* Bottom-Right Floating "Crop to Slides" Action Button */
 .stage-crop-btn {
   position: absolute;

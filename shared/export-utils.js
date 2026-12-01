@@ -42,18 +42,24 @@
   }
 
   /**
-   * Builds a spec-compliant Apple QuickTime (.mov) movie wrapping PNG frames.
-   * Supports full 32-bit RGBA transparency (depth=32) and solid studio backgrounds.
+   * Builds a spec-compliant Apple QuickTime (.mov) movie wrapping PNG (RGBA/RGB) or Photo-JPEG frames.
+   * Supports full 32-bit RGBA transparency (codec='png ', depth=32) and compact Photo-JPEG studio backgrounds (codec='jpeg', depth=24).
    *
-   * @param {Array<ArrayBuffer>} pngFrameBuffers
+   * @param {Array<Uint8Array>} frameBuffers
    * @param {number} width
    * @param {number} height
    * @param {number} fps
-   * @param {boolean} hasAlpha
+   * @param {boolean|object} hasAlphaOrOpts
    * @returns {Blob}
    */
-  function buildQuickTimeMov(pngFrameBuffers, width, height, fps, hasAlpha = true) {
-    const count = pngFrameBuffers.length;
+  function buildQuickTimeMov(frameBuffers, width, height, fps, hasAlphaOrOpts = true) {
+    const opts = typeof hasAlphaOrOpts === "object"
+      ? hasAlphaOrOpts
+      : { hasAlpha: Boolean(hasAlphaOrOpts), codec: "png " };
+    const codec = opts.codec === "jpeg" ? "jpeg" : "png ";
+    const hasAlpha = codec === "png " ? (opts.hasAlpha !== false) : false;
+
+    const count = frameBuffers.length;
     const sampleDelta = 100;
     const timescale = Math.max(1, Math.round(fps * sampleDelta));
     const totalDuration = count * sampleDelta;
@@ -74,7 +80,7 @@
 
     for (let i = 0; i < count; i++) {
       offsets[i] = mdatStartOffset + mdatPayloadSize;
-      sizes[i] = pngFrameBuffers[i].byteLength;
+      sizes[i] = frameBuffers[i].byteLength;
       mdatPayloadSize += sizes[i];
     }
 
@@ -152,26 +158,32 @@
     dHdlrPay.set(dHdlrName, 24);
     const dHdlr = makeAtom("hdlr", dHdlrPay);
 
-    // 10. stsd -> 'png ' VisualSampleEntry (78 payload bytes -> 86 atom)
-    const pngEntryPay = new Uint8Array(78);
-    const pngDv = new DataView(pngEntryPay.buffer);
-    pngDv.setUint16(6, 1, false);               // data ref index = 1
-    pngEntryPay.set(asciiBytes("appl"), 12);    // vendor
-    pngDv.setUint32(20, 0x00000400, false);     // spatial quality: lossless
-    pngDv.setUint16(24, width, false);
-    pngDv.setUint16(26, height, false);
-    pngDv.setUint32(28, 0x00480000, false);     // 72 dpi horizontal
-    pngDv.setUint32(32, 0x00480000, false);     // 72 dpi vertical
-    pngDv.setUint16(40, 1, false);              // frame count = 1
-    pngEntryPay[42] = 3;                        // Pascal string length "PNG"
-    pngEntryPay.set(asciiBytes("PNG"), 43);
-    pngDv.setUint16(74, hasAlpha ? 32 : 32, false); // canvas PNG is always 32-bit RGBA
-    pngDv.setInt16(76, -1, false);              // no color table
-    const pngSampleEntry = makeAtom("png ", pngEntryPay);
+    // 10. stsd -> 'png ' or 'jpeg' VisualSampleEntry (78 payload bytes -> 86 atom)
+    const sampleEntryPay = new Uint8Array(78);
+    const sampleDv = new DataView(sampleEntryPay.buffer);
+    sampleDv.setUint16(6, 1, false);               // data ref index = 1
+    sampleEntryPay.set(asciiBytes("appl"), 12);    // vendor
+    sampleDv.setUint32(20, codec === "jpeg" ? 0x00000300 : 0x00000400, false); // spatial quality
+    sampleDv.setUint16(24, width, false);
+    sampleDv.setUint16(26, height, false);
+    sampleDv.setUint32(28, 0x00480000, false);     // 72 dpi horizontal
+    sampleDv.setUint32(32, 0x00480000, false);     // 72 dpi vertical
+    sampleDv.setUint16(40, 1, false);              // frame count = 1
+    if (codec === "jpeg") {
+      sampleEntryPay[42] = 10;                     // Pascal string "Photo-JPEG"
+      sampleEntryPay.set(asciiBytes("Photo-JPEG"), 43);
+      sampleDv.setUint16(74, 24, false);           // 24-bit RGB
+    } else {
+      sampleEntryPay[42] = 3;                      // Pascal string "PNG"
+      sampleEntryPay.set(asciiBytes("PNG"), 43);
+      sampleDv.setUint16(74, hasAlpha ? 32 : 32, false);
+    }
+    sampleDv.setInt16(76, -1, false);              // no color table
+    const sampleEntry = makeAtom(codec, sampleEntryPay);
 
     const stsdHeader = new Uint8Array(8);
     new DataView(stsdHeader.buffer).setUint32(4, 1, false); // entry count = 1
-    const stsd = makeAtom("stsd", [stsdHeader, pngSampleEntry]);
+    const stsd = makeAtom("stsd", [stsdHeader, sampleEntry]);
 
     // 11. stts
     const sttsPay = new Uint8Array(16);
@@ -214,8 +226,71 @@
     const trak = makeAtom("trak", [tkhd, mdia]);
     const moov = makeAtom("moov", [mvhd, trak]);
 
-    const blobParts = [ftyp, mdatHeader, ...pngFrameBuffers, moov];
+    const blobParts = [ftyp, mdatHeader, ...frameBuffers, moov];
     return new Blob(blobParts, { type: "video/quicktime" });
+  }
+
+  /* ================================================================== *
+   * 1b. Unified Video Compression Profiles & Size Estimator
+   * ================================================================== */
+
+  const COMPRESSION_PROFILES = {
+    web: {
+      id: "web",
+      label: "Web (2 Mbps / JPEG 78%)",
+      bitrate: 2_000_000,
+      movCodec: "jpeg",
+      jpegQuality: 0.78
+    },
+    balanced: {
+      id: "balanced",
+      label: "Сбалансированный (5 Mbps / JPEG 88%)",
+      bitrate: 5_000_000,
+      movCodec: "jpeg",
+      jpegQuality: 0.88
+    },
+    high: {
+      id: "high",
+      label: "Высокий (10 Mbps / JPEG 94%)",
+      bitrate: 10_000_000,
+      movCodec: "jpeg",
+      jpegQuality: 0.94
+    },
+    master: {
+      id: "master",
+      label: "Мастер (25 Mbps / PNG Lossless)",
+      bitrate: 25_000_000,
+      movCodec: "png ",
+      jpegQuality: 1.0
+    }
+  };
+
+  function getCompressionInfo({ format, profileId = "balanced", hasAlpha = false, durationSeconds = 8, fps = 60, width = 1280, height = 720 }) {
+    const p = COMPRESSION_PROFILES[profileId] || COMPRESSION_PROFILES.balanced;
+
+    if (format === "mov") {
+      const usePng = hasAlpha || p.movCodec === "png ";
+      const codecName = usePng ? "PNG RGBA (без потерь)" : `Photo-JPEG (${Math.round(p.jpegQuality * 100)}%)`;
+      const totalFrames = Math.max(1, Math.round(durationSeconds * fps));
+      const pixels = width * height;
+      const bytesPerPixel = usePng ? 0.24 : (p.id === "web" ? 0.032 : p.id === "balanced" ? 0.048 : 0.075);
+      const estBytes = totalFrames * pixels * bytesPerPixel;
+      const estMb = (estBytes / (1024 * 1024)).toFixed(1);
+      return {
+        ...p,
+        movActualCodec: usePng ? "png " : "jpeg",
+        telemetryText: `${codecName} • ориентир: ~${estMb} МБ`
+      };
+    }
+
+    const codecName = format === "mp4" ? "H.264" : "VP9";
+    const mbps = (p.bitrate / 1_000_000).toFixed(0);
+    const estMb = ((p.bitrate / 8) * durationSeconds / (1024 * 1024)).toFixed(1);
+    return {
+      ...p,
+      movActualCodec: "png ",
+      telemetryText: `${codecName} • ${mbps} Mbps • ориентир: ~${estMb} МБ`
+    };
   }
 
   /* ================================================================== *
@@ -415,7 +490,8 @@
     width,
     height,
     hasAlpha,
-    bitrate = 25000000,
+    bitrate = 5000000,
+    compressionProfile = "balanced",
     canvas,
     renderFrame,
     onProgress,
@@ -425,11 +501,16 @@
     filenameBase = "btools-render"
   }) {
     const ext = format === "mp4" ? "mp4" : format === "mov" ? "mov" : "webm";
+    const profile = COMPRESSION_PROFILES[compressionProfile] || COMPRESSION_PROFILES.balanced;
 
-    // --- MOV (QuickTime PNG RGBA Codec) ---
+    // --- MOV (QuickTime PNG RGBA when alpha/master OR compact Photo-JPEG when studio bg) ---
     if (format === "mov") {
       try {
+        const usePng = hasAlpha || profile.movCodec === "png ";
+        const frameMime = usePng ? "image/png" : "image/jpeg";
+        const frameQuality = usePng ? undefined : profile.jpegQuality;
         const frames = [];
+
         for (let frame = 0; frame < totalFrames; frame++) {
           if (isCancelled()) {
             onDone({ cancelled: true });
@@ -439,16 +520,19 @@
 
           const buf = await new Promise((resolve, reject) => {
             canvas.toBlob((blob) => {
-              if (!blob) return reject(new Error("Canvas PNG frame capture failed"));
+              if (!blob) return reject(new Error("Canvas frame capture failed"));
               blob.arrayBuffer().then(resolve).catch(reject);
-            }, "image/png");
+            }, frameMime, frameQuality);
           });
 
           frames.push(new Uint8Array(buf));
           onProgress(Math.round(((frame + 1) / totalFrames) * 100));
         }
 
-        const movBlob = buildQuickTimeMov(frames, width, height, fps, hasAlpha);
+        const movBlob = buildQuickTimeMov(frames, width, height, fps, {
+          codec: usePng ? "png " : "jpeg",
+          hasAlpha
+        });
         triggerDownload(movBlob, `${filenameBase}.${ext}`);
         onDone({ cancelled: false, format: "mov", size: movBlob.size });
       } catch (err) {
@@ -781,6 +865,8 @@
 
   global.BToolsExport = {
     buildQuickTimeMov,
+    COMPRESSION_PROFILES,
+    getCompressionInfo,
     pickVideoMimeType,
     createDimensionController,
     runVideoExport,

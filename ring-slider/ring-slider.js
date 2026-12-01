@@ -2482,6 +2482,8 @@
   const videoDurationInput = document.getElementById("videoDurationInput");
   const videoDurationTelemetry = document.getElementById("videoDurationTelemetry");
   const webmFpsSelect = document.getElementById("webmFpsSelect");
+  const videoCompressionSelect = document.getElementById("videoCompressionSelect");
+  const videoCompressionTelemetry = document.getElementById("videoCompressionTelemetry");
 
   function getRingVideoPlan() {
     const mode = videoDurationMode?.value || "auto_original";
@@ -2499,6 +2501,25 @@
     });
   }
 
+  function syncCompressionTelemetryUI() {
+    if (!videoCompressionTelemetry) return;
+    const format = videoFormatSelect?.value || "webm";
+    const bgMode = format === "mp4" ? "studio" : (webmBgSelect?.value || "transparent");
+    const fps = Number(webmFpsSelect?.value || 60);
+    const plan = getRingVideoPlan();
+    const dims = videoDimCtrl ? videoDimCtrl.getDimensions() : { width: 1280, height: 720 };
+    const info = BToolsExport.getCompressionInfo({
+      format,
+      profileId: videoCompressionSelect?.value || "balanced",
+      hasAlpha: bgMode === "transparent",
+      durationSeconds: plan.durationSeconds,
+      fps,
+      width: dims.width,
+      height: dims.height
+    });
+    videoCompressionTelemetry.textContent = info.telemetryText;
+  }
+
   function syncDurationPlanUI() {
     const mode = videoDurationMode?.value || "auto_original";
     const isAuto = mode === "auto_original" || mode === "auto_step";
@@ -2513,10 +2534,21 @@
     if (videoDurationTelemetry) {
       videoDurationTelemetry.textContent = plan.summaryText;
     }
+    syncCompressionTelemetryUI();
   }
 
   videoDurationMode?.addEventListener("change", syncDurationPlanUI);
   webmFpsSelect?.addEventListener("change", syncDurationPlanUI);
+  videoCompressionSelect?.addEventListener("change", syncCompressionTelemetryUI);
+  webmBgSelect?.addEventListener("change", () => {
+    syncVideoFormatUI();
+    syncCompressionTelemetryUI();
+  });
+  document.getElementById("videoWidthInput")?.addEventListener("input", syncCompressionTelemetryUI);
+  document.getElementById("videoHeightInput")?.addEventListener("input", syncCompressionTelemetryUI);
+  document.querySelectorAll("#videoDimPresets .dim-chip-btn").forEach(btn => {
+    btn.addEventListener("click", () => setTimeout(syncCompressionTelemetryUI, 0));
+  });
   videoDurationInput?.addEventListener("input", () => {
     if (videoDurationMode && (videoDurationMode.value === "auto_original" || videoDurationMode.value === "auto_step")) {
       videoDurationMode.value = "manual_original";
@@ -2537,6 +2569,7 @@
 
   function syncVideoFormatUI() {
     const fmt = videoFormatSelect?.value || "webm";
+    const bgMode = webmBgSelect?.value || "transparent";
     const transparentOpt = webmBgSelect?.querySelector('option[value="transparent"]');
 
     if (fmt === "mp4") {
@@ -2550,7 +2583,9 @@
     } else if (fmt === "mov") {
       if (transparentOpt) transparentOpt.disabled = false;
       if (videoFormatHint) {
-        videoFormatHint.textContent = "QuickTime MOV (PNG RGBA) поддерживает как прозрачный фон, так и цвет студии без потерь.";
+        videoFormatHint.textContent = bgMode === "transparent"
+          ? "QuickTime MOV с прозрачным фоном использует PNG RGBA без потерь."
+          : "QuickTime MOV с фоном студии использует компактный Photo-JPEG (или PNG в режиме Мастер).";
         videoFormatHint.classList.remove("hidden");
       }
       if (btnStartWebmText) btnStartWebmText.textContent = "Начать рендеринг MOV";
@@ -2561,7 +2596,10 @@
     }
   }
 
-  videoFormatSelect?.addEventListener("change", syncVideoFormatUI);
+  videoFormatSelect?.addEventListener("change", () => {
+    syncVideoFormatUI();
+    syncCompressionTelemetryUI();
+  });
   syncVideoFormatUI();
   syncDurationPlanUI();
 
@@ -2583,7 +2621,17 @@
     const plan = getRingVideoPlan();
     const bgMode = format === "mp4" ? "studio" : (webmBgSelect?.value || "transparent");
     const withBg = bgMode === "studio";
+    const compressionId = videoCompressionSelect?.value || "balanced";
     const { width, height } = videoDimCtrl.getDimensions();
+    const compInfo = BToolsExport.getCompressionInfo({
+      format,
+      profileId: compressionId,
+      hasAlpha: !withBg,
+      durationSeconds: plan.durationSeconds,
+      fps,
+      width,
+      height
+    });
 
     const progressWrap = document.getElementById("webmProgressWrap");
     const progressBar = document.getElementById("webmProgressBar");
@@ -2624,7 +2672,8 @@
       width,
       height,
       hasAlpha: !withBg,
-      bitrate: 25_000_000,
+      bitrate: compInfo.bitrate,
+      compressionProfile: compressionId,
       canvas: renderer.domElement,
       filenameBase: `ring-slider-${width}x${height}-${plan.durationSeconds.toFixed(1)}s-${fps}fps${withBg ? "-studio-bg" : "-alpha"}`,
       isCancelled: () => isCancelled,
