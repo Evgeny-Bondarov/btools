@@ -661,6 +661,124 @@
     };
   }
 
+  /* ================================================================== *
+   * 7. Slide-Exact Crop & Optimize Utility (uploads/cropped/*.webp)
+   * ================================================================== */
+
+  async function cropAndUploadSlideThumbnail({
+    imgEl,
+    cardWidth,
+    cardHeight,
+    imageAspect,
+    mediaOffset,
+    mediaScale,
+    fitMode,
+    prefix = "slide",
+    scaleMultiplier = 2,
+    maxEdge = 1600
+  }) {
+    let outW = Math.round(cardWidth * scaleMultiplier);
+    let outH = Math.round(cardHeight * scaleMultiplier);
+    const maxDim = Math.max(outW, outH);
+    if (maxDim > maxEdge) {
+      const k = maxEdge / maxDim;
+      outW = Math.round(outW * k);
+      outH = Math.round(outH * k);
+    }
+    outW = Math.max(64, outW);
+    outH = Math.max(64, outH);
+
+    const outScaleX = outW / Math.max(1, cardWidth);
+    const outScaleY = outH / Math.max(1, cardHeight);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#0f121a";
+    ctx.fillRect(0, 0, outW, outH);
+
+    const cardAspect = cardWidth / Math.max(1, cardHeight);
+    let renderW, renderH;
+    if (fitMode === 0) {
+      if (cardAspect > imageAspect) {
+        renderW = cardWidth;
+        renderH = cardWidth / Math.max(0.001, imageAspect);
+      } else {
+        renderH = cardHeight;
+        renderW = cardHeight * imageAspect;
+      }
+    } else {
+      if (cardAspect > imageAspect) {
+        renderH = cardHeight;
+        renderW = cardHeight * imageAspect;
+      } else {
+        renderW = cardWidth;
+        renderH = cardWidth / Math.max(0.001, imageAspect);
+      }
+    }
+    renderW *= Math.max(0.01, mediaScale || 1.0);
+    renderH *= Math.max(0.01, mediaScale || 1.0);
+
+    const drawW = renderW * outScaleX;
+    const drawH = renderH * outScaleY;
+    const centerX = (cardWidth * 0.5 + (mediaOffset?.x || 0)) * outScaleX;
+    const centerY = (cardHeight * 0.5 + (mediaOffset?.y || 0)) * outScaleY;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(imgEl, centerX - drawW * 0.5, centerY - drawH * 0.5, drawW, drawH);
+
+    let ext = "webp";
+    let dataUrl = canvas.toDataURL("image/webp", 0.90);
+    if (!dataUrl.startsWith("data:image/webp")) {
+      ext = "jpg";
+      dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    }
+
+    let finalUrl = dataUrl;
+    let sizeBytes = Math.round((dataUrl.length * 3) / 4);
+    try {
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image: dataUrl,
+          ext,
+          subdir: "cropped",
+          prefix
+        })
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.url) {
+          finalUrl = json.url;
+          if (json.sizeBytes) sizeBytes = json.sizeBytes;
+        }
+      }
+    } catch (err) {
+      console.warn("Crop upload fallback to DataURL:", err);
+    }
+
+    const croppedImg = new Image();
+    croppedImg.crossOrigin = "anonymous";
+    await new Promise((resolve) => {
+      croppedImg.onload = resolve;
+      croppedImg.onerror = resolve;
+      croppedImg.src = finalUrl;
+    });
+
+    return {
+      url: finalUrl,
+      image: croppedImg,
+      width: outW,
+      height: outH,
+      aspect: outW / outH,
+      sizeBytes
+    };
+  }
+
   global.BToolsExport = {
     buildQuickTimeMov,
     pickVideoMimeType,
@@ -668,6 +786,7 @@
     runVideoExport,
     triggerDownload,
     normalizeHex,
-    computeVideoPlan
+    computeVideoPlan,
+    cropAndUploadSlideThumbnail
   };
 })(window);

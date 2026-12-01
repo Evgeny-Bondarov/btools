@@ -72,20 +72,27 @@ const server = http.createServer((req, res) => {
       try {
         const data = JSON.parse(body);
         let base64Data = data.image || '';
-        const ext = data.ext || 'jpg';
+        const ext = String(data.ext || 'jpg').replace(/[^a-zA-Z0-9]/g, '') || 'jpg';
+        const safeSubdir = String(data.subdir || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        const safePrefix = String(data.prefix || 'media').replace(/[^a-zA-Z0-9_-]/g, '') || 'media';
         if (base64Data.includes('base64,')) {
           base64Data = base64Data.split('base64,')[1];
         }
         const buffer = Buffer.from(base64Data, 'base64');
-        const filename = `media_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
-        const uploadDir = path.resolve(BASE_DIR, 'uploads');
+        const filename = `${safePrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+        const uploadDir = safeSubdir
+          ? path.resolve(BASE_DIR, 'uploads', safeSubdir)
+          : path.resolve(BASE_DIR, 'uploads');
         if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
         fs.writeFileSync(path.resolve(uploadDir, filename), buffer);
+        const publicUrl = safeSubdir
+          ? `/btools/uploads/${safeSubdir}/${filename}`
+          : `/btools/uploads/${filename}`;
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
           'Access-Control-Allow-Origin': '*'
         });
-        res.end(JSON.stringify({ url: `/btools/uploads/${filename}` }));
+        res.end(JSON.stringify({ url: publicUrl, sizeBytes: buffer.length }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));

@@ -1667,8 +1667,77 @@
     // Code & AI Export Modal Events
     setupCodeModalEvents();
 
-    // Figma Export Events (PNG 1x/2x & WebM without background)
+    // Export & Duration controls
     setupFigmaExportEvents();
+
+    // Bottom-Right "Обрезать под слайды" Button
+    const btnCropSlides = document.getElementById("btnCropSlides");
+    const btnCropSlidesText = document.getElementById("btnCropSlidesText");
+    btnCropSlides?.addEventListener("click", async () => {
+      if (btnCropSlides.disabled) return;
+      const slideW = Math.max(100, Math.round(cardWidth || CONFIG.cardHeight * CONFIG.aspectRatio));
+      const slideH = Math.max(100, Math.round(cardHeight || CONFIG.cardHeight));
+
+      btnCropSlides.disabled = true;
+      btnCropSlides.classList.remove("done");
+      let croppedCount = 0;
+      let totalBytes = 0;
+
+      try {
+        for (let i = 0; i < slidesData.length; i++) {
+          const s = slidesData[i];
+          const imgEl = s?.texture?.image;
+          if (!imgEl) continue;
+
+          if (btnCropSlidesText) btnCropSlidesText.textContent = `Обрезка ${i + 1}/${slidesData.length}...`;
+          const res = await BToolsExport.cropAndUploadSlideThumbnail({
+            imgEl,
+            cardWidth: slideW,
+            cardHeight: slideH,
+            imageAspect: s.imageAspect,
+            mediaOffset: s.mediaOffset,
+            mediaScale: s.mediaScale,
+            fitMode: s.fitMode,
+            prefix: `slider_slide_${String(i + 1).padStart(2, "0")}`
+          });
+
+          s.texture.image = res.image;
+          s.texture.needsUpdate = true;
+          s.imageAspect = res.aspect;
+          s.imageSrc = res.url;
+          s.isCustomImage = true;
+          s.mediaOffset = { x: 0, y: 0 };
+          s.mediaScale = 1.0;
+          s.fitMode = 0;
+
+          if (s.material && s.material.uniforms) {
+            s.material.uniforms.uImageAspect.value = s.imageAspect;
+            s.material.uniforms.uMediaOffset.value.set(0, 0);
+            s.material.uniforms.uMediaScale.value = 1.0;
+            s.material.uniforms.uFitMode.value = 0;
+          }
+          croppedCount++;
+          totalBytes += res.sizeBytes || 0;
+        }
+
+        if (activeSlideIndex !== null) selectSlide(activeSlideIndex);
+        renderMiniSlidesList();
+        btnCropSlides.classList.add("done");
+        if (btnCropSlidesText) btnCropSlidesText.textContent = `Готово (${croppedCount})`;
+        const kb = Math.round(totalBytes / 1024);
+        showToast(`Обрезано ${croppedCount} слайд(ов) в uploads/cropped/ (~${kb} КБ)`);
+        setTimeout(() => {
+          btnCropSlides.classList.remove("done");
+          if (btnCropSlidesText) btnCropSlidesText.textContent = "Обрезать под слайды";
+        }, 2600);
+      } catch (err) {
+        console.error("Crop slides failed:", err);
+        showToast("Ошибка обрезки слайдов");
+        if (btnCropSlidesText) btnCropSlidesText.textContent = "Обрезать под слайды";
+      } finally {
+        btnCropSlides.disabled = false;
+      }
+    });
   }
 
   /* ================================================================== *
@@ -2271,6 +2340,7 @@ export default function MockupSlider({
       },
       slides: slidesData.map(s => ({
         index: s.index,
+        src: s.imageSrc || null,
         mediaOffset: s.mediaOffset,
         mediaScale: s.mediaScale,
         fitMode: s.fitMode === 0 ? "fill" : "fit",

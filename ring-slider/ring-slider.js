@@ -1067,6 +1067,77 @@
     triggerUploadForSlide(editingSlideIndex !== null ? editingSlideIndex : activeSlideIndex);
   });
 
+  // Bottom-Right "Обрезать под слайды" Button
+  const btnCropSlides = document.getElementById("btnCropSlides");
+  const btnCropSlidesText = document.getElementById("btnCropSlidesText");
+  btnCropSlides?.addEventListener("click", async () => {
+    if (btnCropSlides.disabled) return;
+    const activeCount = Math.min(CONFIG.slideCount, slidesData.length);
+    const slideH = CONFIG.cardHeight;
+    const slideW = Math.round(slideH * CONFIG.aspectRatio);
+
+    btnCropSlides.disabled = true;
+    btnCropSlides.classList.remove("done");
+    let croppedCount = 0;
+    let totalBytes = 0;
+
+    try {
+      for (let i = 0; i < activeCount; i++) {
+        const s = slidesData[i];
+        const imgEl = s?.texture?.image;
+        if (!imgEl) continue;
+
+        if (btnCropSlidesText) btnCropSlidesText.textContent = `Обрезка ${i + 1}/${activeCount}...`;
+        const res = await BToolsExport.cropAndUploadSlideThumbnail({
+          imgEl,
+          cardWidth: slideW,
+          cardHeight: slideH,
+          imageAspect: s.imageAspect,
+          mediaOffset: s.mediaOffset,
+          mediaScale: s.mediaScale,
+          fitMode: s.fitMode,
+          prefix: `ring_slide_${String(i + 1).padStart(2, "0")}`
+        });
+
+        s.texture = createTexture(res.image);
+        s.imageAspect = res.aspect;
+        s.thumbUrl = res.url;
+        s.isCustom = true;
+        s.mediaOffset = { x: 0, y: 0 };
+        s.mediaScale = 1.0;
+        s.fitMode = 0;
+
+        if (slideMeshes[i]) {
+          const u = slideMeshes[i].material.uniforms;
+          u.uMap.value = s.texture;
+          u.uImageAspect.value = s.imageAspect;
+          u.uMediaOffset.value.set(0, 0);
+          u.uMediaScale.value = 1.0;
+          u.uFitMode.value = 0;
+        }
+        croppedCount++;
+        totalBytes += res.sizeBytes || 0;
+      }
+
+      if (editingSlideIndex !== null) openSlideHud(editingSlideIndex);
+      renderSidebarLayers();
+      btnCropSlides.classList.add("done");
+      if (btnCropSlidesText) btnCropSlidesText.textContent = `Готово (${croppedCount})`;
+      const kb = Math.round(totalBytes / 1024);
+      showToast(`Обрезано ${croppedCount} слайд(ов) в uploads/cropped/ (~${kb} КБ)`);
+      setTimeout(() => {
+        btnCropSlides.classList.remove("done");
+        if (btnCropSlidesText) btnCropSlidesText.textContent = "Обрезать под слайды";
+      }, 2600);
+    } catch (err) {
+      console.error("Crop slides failed:", err);
+      showToast("Ошибка обрезки слайдов");
+      if (btnCropSlidesText) btnCropSlidesText.textContent = "Обрезать под слайды";
+    } finally {
+      btnCropSlides.disabled = false;
+    }
+  });
+
   /* ================================================================== *
    * 10. Interactive Radial Ellipse Gizmo (Shift = Circle, No Shift = Ellipse, Rotatable)
    * ================================================================== */
@@ -2839,7 +2910,14 @@ const RING_SLIDER_CONFIG = ${JSON.stringify({
     liquidFreq: CONFIG.liquidFreq,
     liquidStrength: CONFIG.liquidStrength,
     liquidSpeed: CONFIG.liquidSpeed
-  }
+  },
+  slides: slidesData.slice(0, CONFIG.slideCount).map(s => ({
+    index: s.index,
+    src: s.thumbUrl,
+    mediaOffset: s.mediaOffset,
+    mediaScale: s.mediaScale,
+    fitMode: s.fitMode === 0 ? "fill" : "fit"
+  }))
 }, null, 2)};
 </script>`;
     } else {
